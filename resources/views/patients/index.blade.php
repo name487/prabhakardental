@@ -7,6 +7,7 @@
         <button class="btn btn-secondary">Search</button>
         <label class="tick"><input type="checkbox" name="archived" value="1" @checked($archived) data-submit>Archived</label>
     </form>
+    <p class="hint mb-2">{{ $patients->total() }} {{ Str::plural(request('q') ? 'match' : 'patient', $patients->total()) }}</p>
     <section class="card">
         @if ($patients->isEmpty())
             <x-empty>{{ request('q') ? 'No patient matches that search.' : 'No patients yet.' }}</x-empty>
@@ -14,10 +15,10 @@
             <div class="overflow-x-auto"><table class="table">
                 <thead><tr><th>Patient</th><th>Mobile</th><th>Age / gender</th><th>Alerts</th><th>Last visit</th><th><span class="sr-only">Open</span></th></tr></thead>
                 <tbody>@foreach ($patients as $patient)
-                    @php($allergies = $patient->latestHistory?->allergyNames()->count() ?? 0)@php($conditions = $patient->latestHistory?->conditionNames()->count() ?? 0)
+                    @php($allergies = $patient->latestHistory?->allergyNames()->count() ?? 0)@php($conditions = $patient->latestHistory?->conditionNames()->count() ?? 0)@php($sensitivities = count($patient->latestHistory?->sensitivityNames() ?? []))
                     <tr class="hover:bg-slate-50"><td><a class="flex items-center gap-3" href="{{ route('patients.show', $patient) }}"><span class="avatar" aria-hidden="true">{{ $patient->initials() }}</span><span><span class="block font-semibold text-slate-900">{{ $patient->name }}</span><span class="code text-slate-500">{{ $patient->patient_code }}</span></span></a></td>
                         <td class="tabular-nums">{{ $patient->mobile }}</td><td>{{ $patient->ageGender() }}</td>
-                        <td><div class="flex gap-1.5">@if ($allergies)<x-badge tone="red">{{ $allergies }} {{ Str::plural('allergy', $allergies) }}</x-badge>@endif @if ($conditions)<x-badge tone="amber">{{ $conditions }} {{ Str::plural('condition', $conditions) }}</x-badge>@endif</div></td>
+                        <td><div class="flex gap-1.5">@if ($allergies)<x-badge tone="red">{{ $allergies }} {{ Str::plural('allergy', $allergies) }}</x-badge>@endif @if ($conditions)<x-badge tone="amber">{{ $conditions }} {{ Str::plural('condition', $conditions) }}</x-badge>@endif @if ($sensitivities)<x-badge tone="teal">Sensitive teeth</x-badge>@endif</div></td>
                         <td>{{ $patient->visits_max_visit_date ? \Illuminate\Support\Carbon::parse($patient->visits_max_visit_date)->format('d M Y') : '–' }}</td>
                         <td class="text-right text-slate-400" aria-hidden="true">›</td></tr>
                 @endforeach</tbody>

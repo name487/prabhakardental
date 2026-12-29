@@ -33,6 +33,15 @@ class Medicine extends Model
         return trim(collect([$this->name, $this->strength, $this->form ? "({$this->form})" : null])->filter()->implode(' '));
     }
 
+    /** @return array<string, mixed> What the prescription editor needs. */
+    public function forPrescribing(): array
+    {
+        return [
+            'id' => $this->id, 'label' => $this->label(), 'category' => $this->category, 'dosage' => $this->dosage, 'frequency' => $this->frequency,
+            'duration' => $this->duration, 'food_timing' => $this->food_timing?->value, 'instructions' => $this->instructions,
+        ];
+    }
+
     /** @return list<string> */
     public function allergyKeywordList(): array
     {

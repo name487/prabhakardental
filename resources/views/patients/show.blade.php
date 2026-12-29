@@ -52,7 +52,7 @@
         <section class="card"><div class="card-head"><h2>Appointments</h2></div>
             @forelse ($appointments as $a)
                 <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-3 text-sm last:border-0"><div><p class="font-medium">{{ $a->starts_at->format('d M Y, h:i A') }}</p><p class="hint">{{ $a->type->label() }}{{ $a->treatment ? ' · '.$a->treatment->name : '' }}</p></div>
-                    <div class="flex items-center gap-2"><x-badge :status="$a->status"/>@if ($a->status->value === 'booked' && $user->can('appointments.manage'))<a class="link" href="{{ route('appointments.edit', $a) }}">Change</a>@endif</div></div>
+                    <div class="flex items-center gap-2"><x-badge :status="$a->status"/>@can('appointments.manage')<a class="link" href="{{ route('appointments.show', $a) }}">Open</a>@endcan</div></div>
             @empty <x-empty>No appointments.</x-empty> @endforelse
         </section>
         <section class="card"><div class="card-head"><h2>Follow-ups</h2>@can('followups.manage')<button type="button" class="btn btn-secondary btn-sm" data-open="follow-up">Add follow-up</button>@endcan</div>
@@ -76,12 +76,17 @@
                                 <dt>Diagnosis</dt><dd>{{ $c->diagnoses->map(fn ($d) => $d->name.($d->tooth_number ? " ({$d->tooth_number})" : ''))->implode(', ') ?: '–' }}</dd>
                                 <dt>Treatment</dt><dd>@forelse ($c->treatments as $t)<span class="block">{{ $t->name }}{{ $t->teethLabel() ? ' (tooth '.$t->teethLabel().')' : '' }} <x-badge :status="$t->status"/></span>@empty – @endforelse</dd>
                                 @if ($c->treatment_plan)<dt>Plan</dt><dd class="whitespace-pre-line">{{ $c->treatment_plan }}</dd>@endif
-                                @foreach ($c->prescriptions->where('status', \App\Enums\PrescriptionStatus::Approved) as $p)<dt>Medicines</dt><dd>{{ $p->items->map(fn ($i) => trim("{$i->name} {$i->strength}").': '.implode(', ', array_filter([$i->dosage, $i->frequency, $i->duration])))->implode('; ') ?: 'Advice only' }}</dd>@endforeach
+                                @foreach ($c->prescriptions->where('status', \App\Enums\PrescriptionStatus::Approved) as $p)<dt>Medicines</dt><dd>{{ $p->items->map(fn ($i) => trim("{$i->name} {$i->strength}").': '.implode(', ', array_filter([$i->dosage, $i->frequency, $i->duration])))->implode('; ') ?: 'None' }}</dd>@if ($p->clinical_advice || $p->special_instructions)<dt>Instructions</dt><dd class="whitespace-pre-line">{{ trim($p->clinical_advice."\n".$p->special_instructions) }}</dd>@endif @endforeach
+                                @if ($c->followUp)<dt>Follow-up</dt><dd>{{ $c->followUp->appointment ? 'Booked for '.$c->followUp->appointment->starts_at->format('d M Y, h:i A') : 'Due '.$c->followUp->due_date->format('d M Y') }}</dd>@endif
                             @endif
+                            @foreach ($v->invoices->where('status', '!=', \App\Enums\InvoiceStatus::Cancelled) as $i)
+                                <dt>Bill <a class="link code" href="{{ route('invoices.show', $i) }}">{{ $i->invoice_number }}</a></dt>
+                                <dd>{{ $i->items->map(fn ($item) => $item->description.' '.\App\Support\Money::format($item->amount))->implode(', ') }}<span class="block">Total @money($i->total), paid @money($i->amount_paid) @if ((float) $i->balance() > 0)<x-badge tone="amber">Due @money($i->balance())</x-badge>@else<x-badge tone="green">Paid</x-badge>@endif</span></dd>
+                            @endforeach
                         </dl>
                         <div class="flex flex-wrap gap-2">
                             @if ($c)<a class="btn btn-secondary btn-sm" href="{{ route('consultations.show', $c) }}">{{ $c->isDraft() ? 'Resume visit' : 'Open consultation' }}</a>@foreach ($c->prescriptions->where('status', \App\Enums\PrescriptionStatus::Approved) as $p)<a class="btn btn-secondary btn-sm" target="_blank" href="{{ route('prescriptions.pdf', $p) }}">Prescription PDF</a>@endforeach @endif
-                            @foreach ($v->invoices as $i)<a class="btn btn-secondary btn-sm" href="{{ route('invoices.show', $i) }}">Bill @money($i->total) · {{ $i->status->label() }}</a>@endforeach
+                            @foreach ($v->invoices->where('status', '!=', \App\Enums\InvoiceStatus::Cancelled) as $i)@if ((float) $i->balance() > 0)@can('billing.manage')<button type="button" class="btn btn-primary btn-sm" data-open="pay-{{ $i->id }}">Record payment</button>@endcan @endif<a class="btn btn-secondary btn-sm" target="_blank" href="{{ route('invoices.pdf', $i) }}">Bill PDF</a>@endforeach
                         </div>
                     </div>
                 </details>
@@ -160,9 +165,13 @@
         <section class="card"><div class="card-head"><h2>Privacy</h2></div><div class="space-y-4 p-5 text-sm">
             @can('clinical.view')<div><p class="mb-2">Give the patient a copy of everything recorded about them.</p><a class="btn btn-secondary" href="{{ route('patients.export', $patient) }}">Download record (PDF)</a></div>@endcan
             @can('patients.archive')<form method="post" action="{{ route('patients.archive', $patient) }}" data-confirm="{{ $patient->archived_at ? 'Restore this profile?' : 'Archive this profile? It will no longer appear in searches, but its records are kept.' }}">@csrf<p class="mb-2">Archiving hides the profile from everyday use without deleting clinical records.</p><button class="btn btn-secondary">{{ $patient->archived_at ? 'Restore profile' : 'Archive profile' }}</button></form>@endcan
+            @can('patients.delete')<div class="border-t border-slate-100 pt-4"><p class="mb-2 font-medium text-red-700">Delete this patient</p>
+                @if ($deletable)<form method="post" action="{{ route('patients.destroy', $patient) }}" class="space-y-3" data-confirm="Permanently delete {{ $patient->name }}? This cannot be undone.">@csrf @method('delete')<p>Only for a profile registered by mistake. This cannot be undone.</p><x-field name="confirm_code" label="Type {{ $patient->patient_code }} to confirm" autocomplete="off" required/><button class="btn btn-danger">Delete permanently</button></form>
+                @else<p class="hint">Not available, because visits, appointments or bills are recorded. Archive the profile instead.</p>@endif</div>@endcan
             <p class="hint">Every time this profile is opened, changed or exported is recorded in the audit log.</p></div></section>
     </div>
 
+    @can('billing.manage')@foreach ($visits->flatMap->invoices->filter(fn ($i) => $i->status !== \App\Enums\InvoiceStatus::Cancelled && (float) $i->balance() > 0) as $i)<x-pay-modal :invoice="$i"/>@endforeach @endcan
     @can('appointments.manage')
     <x-modal id="check-in" title="Check in {{ $patient->name }}">
         <form method="post" action="{{ route('visits.store', $patient) }}" class="space-y-4">@csrf

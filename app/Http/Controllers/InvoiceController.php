@@ -79,6 +79,7 @@ class InvoiceController extends Controller
             'catalogue.*.amount' => ['required', 'numeric', 'between:0,9999999'],
             'additional' => ['array', 'max:20'],
             'additional.*.description' => ['nullable', 'required_with:additional.*.amount', 'string', 'max:150'],
+            'additional.*.quantity' => ['nullable', 'integer', 'between:1,999'],
             'additional.*.amount' => ['nullable', 'numeric', 'between:0,9999999'],
             'discount' => ['nullable', 'numeric', 'between:0,9999999'],
             'discount_reason' => ['nullable', 'string', 'max:200'],

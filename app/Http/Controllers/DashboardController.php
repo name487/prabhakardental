@@ -30,7 +30,7 @@ class DashboardController extends Controller
 
     public function reception(Request $request): View
     {
-        $visits = Visit::query()->with(['patient', 'vitals', 'invoices'])->whereDate('visit_date', today())->orderBy('token_number')->get();
+        $visits = Visit::query()->with(['patient', 'vitals', 'invoices', 'consultation.followUp'])->whereDate('visit_date', today())->orderBy('token_number')->get();
         $present = $visits->where('status', '!=', VisitStatus::Cancelled);
 
         return view($request->hasHeader('X-Background') ? 'dashboard.reception-live' : 'dashboard.reception', [
@@ -53,7 +53,7 @@ class DashboardController extends Controller
 
     public function doctor(Request $request): View
     {
-        $visits = Visit::query()->with(['patient.latestHistory.conditions', 'vitals', 'consultation'])->whereDate('visit_date', today())->orderBy('token_number')->get();
+        $visits = Visit::query()->with(['patient.latestHistory.conditions', 'vitals', 'invoices', 'consultation.followUp.appointment'])->whereDate('visit_date', today())->orderBy('token_number')->get();
         $appointments = Appointment::query()->with(['patient', 'treatment', 'visit.consultation'])->whereDate('starts_at', today())->orderBy('starts_at')->get();
         $sessions = PatientTreatment::query()->with(['patient', 'teeth'])->whereIn('status', [TreatmentStatus::Planned, TreatmentStatus::InProgress]);
         $overdue = FollowUp::query()->with('patient')->whereIn('status', FollowUpStatus::open())->whereDate('due_date', '<', today())->orderBy('due_date');
@@ -62,6 +62,8 @@ class DashboardController extends Controller
         return view($request->hasHeader('X-Background') ? 'dashboard.doctor-live' : 'dashboard.doctor', [
             'visits' => $visits,
             'appointments' => $appointments,
+            'upcoming' => Appointment::query()->with(['patient', 'treatment'])->where('status', AppointmentStatus::Booked)
+                ->whereDate('starts_at', '>', today())->whereDate('starts_at', '<=', today()->addDays(7))->orderBy('starts_at')->get(),
             'pendingSessions' => (clone $sessions)->orderByRaw('next_session_date is null')->orderBy('next_session_date')->limit(8)->get(),
             'overdue' => (clone $overdue)->limit(8)->get(),
             'stats' => [

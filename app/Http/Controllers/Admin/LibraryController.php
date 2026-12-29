@@ -9,17 +9,21 @@ use App\Models\LookupOption;
 use App\Models\MedicalCondition;
 use App\Models\Medicine;
 use App\Models\MessageTemplate;
+use App\Models\PrescriptionTemplate;
 use App\Models\ToothCondition;
 use App\Models\Treatment;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\QueryException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
- * One editor for every configurable list. Entries are switched off rather than deleted, because records refer to them.
+ * One editor for every configurable list. Entries that records refer to are switched off; only unused ones can be deleted.
  */
 class LibraryController extends Controller
 {
@@ -39,7 +43,7 @@ class LibraryController extends Controller
             'diagnoses' => ['title' => 'Diagnoses', 'hint' => 'Shown on the consultation screen.', 'model' => Diagnosis::class, 'ability' => 'libraries.clinical',
                 'columns' => ['name', 'category', 'description'], 'fields' => compact('name', 'category', 'description')],
             'medicines' => ['title' => 'Medicines', 'hint' => 'The usual dose is filled in when the doctor picks a medicine and can be changed each time.', 'model' => Medicine::class, 'ability' => 'libraries.clinical',
-                'columns' => ['name', 'strength', 'form', 'dosage', 'frequency', 'duration'], 'fields' => [
+                'columns' => ['name', 'strength', 'form', 'dosage', 'frequency', 'duration', 'food_timing'], 'fields' => [
                     'name' => $name,
                     'strength' => ['label' => 'Strength', 'type' => 'text', 'rules' => ['nullable', 'string', 'max:60']],
                     'form' => ['label' => 'Form', 'type' => 'suggest', 'rules' => ['nullable', 'string', 'max:40']],
@@ -140,6 +144,51 @@ class LibraryController extends Controller
         $entry->update(['is_active' => ! $entry->is_active]);
 
         return back()->with('status', $entry->is_active ? 'Switched on.' : 'Switched off. Existing records keep it.');
+    }
+
+    public function destroy(string $library, int $id): RedirectResponse
+    {
+        $entry = $this->definition($library)['model']::query()->findOrFail($id);
+        $inTemplate = $entry instanceof Medicine && PrescriptionTemplate::query()->get()->contains(fn ($template) => collect($template->items)->contains('medicine_id', $id));
+
+        try {
+            if (! $inTemplate) {
+                DB::transaction(fn () => $entry->delete());
+
+                return back()->with('status', 'Deleted.');
+            }
+        } catch (QueryException) {
+            // A foreign key still points at this entry.
+        }
+
+        return back()->withErrors(['library' => 'This entry is used in records or templates, so it cannot be deleted. Switch it off instead.']);
+    }
+
+    /** Adds a missing treatment or medicine without leaving the booking, billing or consultation screen. */
+    public function quick(Request $request, string $library): JsonResponse
+    {
+        $medicine = $library === 'medicines';
+        Gate::authorize($medicine ? 'libraries.clinical' : 'treatments.add');
+        $request->merge(['name' => trim((string) $request->input('name'))]);
+        $unique = Rule::unique($library, 'name');
+        if ($medicine) {
+            $request->filled('strength') ? $unique->where('strength', $request->input('strength')) : $unique->whereNull('strength');
+        }
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:150', $unique],
+            ...($medicine
+                ? ['strength' => ['nullable', 'string', 'max:60'], 'allergy_keywords' => ['nullable', 'string', 'max:250']]
+                : ['price' => ['required', 'numeric', 'between:0,9999999']]),
+        ], ['name.unique' => 'This is already in the catalog. If it is not offered here, it has been switched off.']);
+
+        if ($medicine) {
+            $entry = Medicine::create([...$data, 'is_active' => true])->refresh();
+
+            return response()->json($entry->forPrescribing(), 201);
+        }
+        $entry = Treatment::create([...$data, 'is_active' => true])->refresh();
+
+        return response()->json($entry->only(['id', 'name', 'category', 'price', 'per_tooth', 'default_sessions', 'duration_minutes']), 201);
     }
 
     /** @return array<string, mixed> */

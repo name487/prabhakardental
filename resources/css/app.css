@@ -108,6 +108,8 @@
 
 @layer base {
     .grid > * { min-width: 0; }
+    /* Hidden labels inside a scrolling table must not widen the page. */
+    .overflow-x-auto { position: relative; }
     [x-cloak] { display: none !important; }
     body { @apply bg-[#f2f6f6] text-[15px] leading-normal text-slate-800 antialiased dark:bg-[#0d1617]; }
     button, [role='button'], summary, select, label:has(input[type='checkbox'], input[type='radio']) { cursor: pointer; }

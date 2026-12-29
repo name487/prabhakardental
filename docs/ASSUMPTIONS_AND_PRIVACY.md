@@ -6,6 +6,8 @@
 |---|---|
 | Doctors | One active doctor account at a time. The doctor can also be given administrator access. |
 | Doctor and billing | The doctor can also bill and take payments, so one person can complete a whole visit. Voiding stays with the administrator. |
+| Adding while working | The doctor can add a missing treatment, with its price, or a medicine during a visit. Changing existing prices stays with the administrator. |
+| Deleting | Patients with any visit, appointment, follow-up or bill can only be archived. The administrator can delete a profile that has none. The audit log keeps an encrypted note of the deletion, including the details that were on the profile. |
 | Billing in advance | A price-list line billed before the consultation is matched to the treatment the doctor records at that visit. If the doctor does something else, the administrator cancels the invoice. |
 | Administrator | Cannot open clinical records. The audit log shows them which patient fields changed, not the content. |
 | Prices | Only an administrator changes the price list. The doctor may adjust one patient's charge until it is invoiced. |

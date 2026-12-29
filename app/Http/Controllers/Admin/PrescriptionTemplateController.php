@@ -19,8 +19,7 @@ class PrescriptionTemplateController extends Controller
         return view('admin.templates', [
             'templates' => PrescriptionTemplate::query()->orderByDesc('is_active')->orderBy('name')->get(),
             'medicines' => Medicine::query()->orderBy('name')->get()->map(fn (Medicine $m) => [
-                'id' => $m->id, 'label' => $m->label(), 'active' => $m->is_active, 'dosage' => $m->dosage, 'frequency' => $m->frequency,
-                'duration' => $m->duration, 'food_timing' => $m->food_timing?->value, 'instructions' => $m->instructions,
+                ...$m->forPrescribing(), 'active' => $m->is_active,
             ]),
             'options' => LookupOption::query()->active()->orderBy('sort_order')->get()->groupBy('group')->map->pluck('value'),
             'foodTimings' => collect(FoodTiming::cases())->map(fn ($t) => ['value' => $t->value, 'label' => $t->label()]),

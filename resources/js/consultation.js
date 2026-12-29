@@ -96,6 +96,12 @@ export default (cfg, api, prescriptionEditor) => {
             if (await this.send('POST', 'teeth', { teeth: this.selected, tooth_condition_id: condition.id, surfaces: this.surfaces })) this.surfaces = [];
         },
 
+        treatmentAdded({ library, entry }) {
+            if (library !== 'treatments') return;
+            this.cfg.treatments.push(entry);
+            this.treatmentTerm = entry.name;
+        },
+
         /* Diagnoses */
         grouped(list, term) {
             const needle = term.trim().toLowerCase();

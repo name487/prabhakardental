@@ -31,11 +31,11 @@ enum Role: string
             ],
             self::Doctor => [
                 'patients.view', 'patients.manage', 'vitals.manage', 'appointments.manage', 'followups.manage',
-                'billing.view', 'billing.manage', 'clinical.view', 'clinical.manage', 'libraries.clinical', 'doctor.dashboard',
+                'billing.view', 'billing.manage', 'clinical.view', 'clinical.manage', 'libraries.clinical', 'treatments.add', 'doctor.dashboard',
             ],
             self::Admin => [
-                'patients.view', 'patients.archive', 'billing.view', 'billing.void', 'libraries.clinical',
-                'libraries.pricing', 'reports.view', 'users.manage', 'settings.manage', 'audit.view', 'backups.manage',
+                'patients.view', 'patients.archive', 'patients.delete', 'billing.view', 'billing.void', 'libraries.clinical',
+                'libraries.pricing', 'treatments.add', 'reports.view', 'users.manage', 'settings.manage', 'audit.view', 'backups.manage',
             ],
         };
     }

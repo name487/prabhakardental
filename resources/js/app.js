@@ -98,6 +98,36 @@ Alpine.data('appointmentForm', (url, { date, time, duration, except }) => ({
     label(value) { const [h, m] = value.split(':').map(Number); return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; },
 }));
 
+/* Free-text tags, kept in a hidden field as one comma-separated value. */
+Alpine.data('tagInput', (value) => ({
+    tags: [], text: '',
+    init() { this.text = value; this.add(); this.$watch('tags', () => this.sync()); },
+    sync() { this.$refs.value.value = this.tags.join(', '); },
+    add() {
+        const known = new Set(this.tags.map((tag) => tag.toLowerCase()));
+        const fresh = this.text.split(',').map((tag) => tag.trim()).filter((tag) => tag && !known.has(tag.toLowerCase()) && known.add(tag.toLowerCase()));
+        this.text = '';
+        if (fresh.length) { this.tags = [...this.tags, ...fresh]; this.sync(); }
+    },
+    remove(tag) { this.tags = this.tags.filter((other) => other !== tag); this.sync(); },
+    toggle(tag) { if (this.tags.includes(tag)) this.remove(tag); else { this.tags = [...this.tags, tag]; this.sync(); } },
+}));
+
+/* Adds a treatment or medicine to the catalog, then tells the page about it. */
+Alpine.data('quickAdd', (library, url) => ({
+    library, busy: false, error: '', form: { name: '', price: '', strength: '', allergy_keywords: '' },
+    async save() {
+        this.busy = true; this.error = '';
+        try {
+            const entry = await api(url, { method: 'POST', body: this.form });
+            window.dispatchEvent(new CustomEvent('library-added', { detail: { library, entry } }));
+            this.form = { name: '', price: '', strength: '', allergy_keywords: '' };
+            this.$root.close();
+        } catch (error) { this.error = error.message; }
+        this.busy = false;
+    },
+}));
+
 const paise = (value) => Math.round((parseFloat(value) || 0) * 100);
 export const rupees = (value) => `₹${(value / 100).toLocaleString('en-IN', { minimumFractionDigits: value % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
 Alpine.data('invoiceForm', () => ({
@@ -106,7 +136,7 @@ Alpine.data('invoiceForm', () => ({
     get subtotal() {
         return paise(this.fee) + this.treatments.filter((t) => this.selected.includes(String(t.id))).reduce((sum, t) => sum + paise(t.charges), 0)
             + this.lines.reduce((sum, line) => sum + this.lineTotal(line), 0)
-            + this.extra.reduce((sum, line) => sum + paise(line.amount), 0);
+            + this.extra.reduce((sum, line) => sum + paise(line.amount) * (parseInt(line.quantity, 10) || 1), 0);
     },
     lineTotal(line) { return paise(line.amount) * (parseInt(line.quantity, 10) || 0); },
     treatmentName(id) { return this.catalogue.find((t) => t.id === Number(id))?.name ?? ''; },
@@ -147,6 +177,17 @@ Alpine.data('chart', () => ({
 window.Alpine = Alpine;
 Alpine.start();
 
+/* A new treatment joins every treatment list on the page and is chosen in the one being used. */
+window.addEventListener('library-added', ({ detail: { library, entry } }) => {
+    if (library !== 'treatments') return;
+    document.querySelectorAll('select[data-treatments]').forEach((select) => {
+        const option = new Option(entry.name, entry.id);
+        option.dataset.minutes = entry.duration_minutes;
+        select.add(option);
+        if (select.offsetParent) { select.value = String(entry.id); select.dispatchEvent(new Event('change', { bubbles: true })); }
+    });
+});
+
 /* Dialogs */
 document.addEventListener('click', (event) => {
     const opener = event.target.closest('[data-open]');
@@ -186,6 +227,18 @@ document.querySelectorAll('[data-live]').forEach((region) => {
     setInterval(refresh, 8000);
     document.addEventListener('visibilitychange', refresh);
 });
+
+/* Pages that do not refresh themselves still show whether this device is connected. */
+if (!document.querySelector('[data-live]')) {
+    const status = document.getElementById('live-status');
+    const show = () => {
+        if (!status) return;
+        status.textContent = navigator.onLine ? 'Connected' : 'Offline';
+        status.className = `badge ${navigator.onLine ? 'tone-green' : 'tone-red'}`;
+    };
+    ['online', 'offline'].forEach((name) => window.addEventListener(name, show));
+    show();
+}
 
 /* Idle sign-out: warn one minute before the server ends the session. */
 const idle = document.getElementById('idle-dialog');

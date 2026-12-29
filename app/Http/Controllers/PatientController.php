@@ -127,14 +127,15 @@ class PatientController extends Controller
             'patient' => $patient,
             'clinical' => $clinical,
             'todayVisit' => $patient->visits()->whereDate('visit_date', today())->where('status', '!=', VisitStatus::Cancelled)->latest('id')->first(),
-            'visits' => $patient->visits()->with(['invoices', 'vitals'])->where('status', '!=', VisitStatus::Cancelled)->latest('visit_date')->latest('id')->limit(30)->get(),
+            'visits' => $patient->visits()->with(['invoices.items', 'vitals'])->where('status', '!=', VisitStatus::Cancelled)->latest('visit_date')->latest('id')->limit(30)->get(),
             'outstanding' => $patient->outstandingBalance(),
+            'deletable' => $request->user()->can('patients.delete') && ! $patient->hasRecords(),
             'appointments' => $patient->appointments()->with('treatment')->latest('starts_at')->limit(10)->get(),
             'followUps' => $patient->followUps()->latest('due_date')->limit(10)->get(),
             'invoices' => $patient->invoices()->latest('id')->limit(10)->get(),
             'vitals' => $patient->vitalSigns()->with('recorder')->latest('id')->limit(10)->get(),
             'histories' => $patient->medicalHistories()->with(['conditions', 'recorder'])->latest('id')->limit(10)->get(),
-            'consultations' => $clinical ? $patient->consultations()->with(['diagnoses', 'treatments.teeth', 'prescriptions' => fn ($q) => $q->with('items')->whereNotNull('approved_at')])->latest('id')->get() : collect(),
+            'consultations' => $clinical ? $patient->consultations()->with(['followUp.appointment', 'diagnoses', 'treatments.teeth', 'prescriptions' => fn ($q) => $q->with('items')->whereNotNull('approved_at')])->latest('id')->get() : collect(),
             'treatments' => $clinical ? $patient->treatments()->with(['teeth', 'sessions'])->latest('id')->get() : collect(),
             'prescriptions' => $request->user()->can('prescriptions.print') ? $patient->prescriptions()->with('items')->whereNotNull('approved_at')->latest('id')->get() : collect(),
             'conditions' => MedicalCondition::query()->active()->orderBy('sort_order')->get(),
@@ -165,6 +166,15 @@ class PatientController extends Controller
         $patient->update(['archived_at' => $patient->archived_at ? null : now()]);
 
         return back()->with('status', $patient->archived_at ? 'Profile archived. Its records are kept.' : 'Profile restored.');
+    }
+
+    /** Only for a profile created by mistake. Once care, bookings or bills exist, it can only be archived. */
+    public function destroy(Request $request, Patient $patient): RedirectResponse
+    {
+        $request->validate(['confirm_code' => ['required', Rule::in([$patient->patient_code])]], ['confirm_code.*' => 'Type the patient ID exactly to delete this profile.']);
+        $this->patients->delete($patient);
+
+        return redirect()->route('patients.index')->with('status', "{$patient->patient_code} deleted.");
     }
 
     public function timeline(Request $request, Patient $patient, TimelineService $timeline): View

@@ -39,7 +39,7 @@ class PagesTest extends ClinicTestCase
         $this->assertScreens([$base, '/doctor']);
 
         $this->actingAs($this->reception);
-        $this->assertScreens(["/patients/{$patient->id}/invoices/create", '/reception', '/patients/create', '/appointments/create', "/appointments/create?patient={$patient->id}", '/appointments/1/edit', '/follow-ups', '/follow-ups?tab=sessions', '/invoices']);
+        $this->assertScreens(["/patients/{$patient->id}/invoices/create", '/reception', '/patients/create', '/appointments/create', "/appointments/create?patient={$patient->id}", '/appointments/1', '/appointments/1/edit', '/follow-ups', '/follow-ups?tab=sessions', '/invoices']);
         $this->post("/patients/{$patient->id}/invoices", ['consultation_charge' => 100, 'amount_paid' => 50, 'method' => 'cash'])->assertSessionHasNoErrors();
         $this->assertScreens(['/invoices/'.Invoice::query()->value('id'), '/invoices?q=INV&status=outstanding', "/patients/{$patient->id}"]);
 

@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class PatientService
 {
@@ -104,6 +105,23 @@ class PatientService
         $readings = array_filter(Arr::only($data, self::VITAL_FIELDS), fn ($value) => $value !== null && $value !== '');
 
         return $readings === [] ? null : $patient->vitalSigns()->create([...$readings, 'visit_id' => $visit?->id, 'recorded_by' => $user->id]);
+    }
+
+    /** Removes a profile that was registered by mistake, together with its registration details. */
+    public function delete(Patient $patient): void
+    {
+        DB::transaction(function () use ($patient): void {
+            $patient = Patient::query()->lockForUpdate()->findOrFail($patient->id);
+            if ($patient->hasRecords()) {
+                throw ValidationException::withMessages(['confirm_code' => 'This patient has visits, appointments or bills, so the profile can only be archived.']);
+            }
+            // Query deletes, because the models themselves refuse to remove clinical history.
+            DB::table('medical_condition_medical_history')->whereIn('medical_history_id', $patient->medicalHistories()->select('id'))->delete();
+            $patient->medicalHistories()->delete();
+            $patient->vitalSigns()->delete();
+            $patient->consents()->delete();
+            $patient->delete();
+        });
     }
 
     /** @param array<string, mixed> $data */

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\AppointmentStatus;
+use App\Enums\VisitStatus;
 use App\Enums\VisitType;
 use App\Models\Appointment;
 use App\Models\FollowUp;
@@ -24,7 +25,7 @@ class AppointmentController extends Controller
 
     public function index(Request $request): View
     {
-        $request->validate(['date' => ['nullable', 'date_format:Y-m-d'], 'view' => ['nullable', Rule::in(['day', 'week', 'month'])], 'treatment' => ['nullable', 'integer'], 'show' => ['nullable', Rule::in(['follow_up', 'new'])]]);
+        $request->validate(['date' => ['nullable', 'date_format:Y-m-d'], 'view' => ['nullable', Rule::in(['day', 'week', 'month'])], 'treatment' => ['nullable', 'integer'], 'show' => ['nullable', Rule::in(['follow_up', 'new', 'repeat'])]]);
         $view = $request->input('view', 'day');
         $date = Carbon::parse($request->input('date', today()->toDateString()));
         [$from, $to] = match ($view) {
@@ -44,7 +45,8 @@ class AppointmentController extends Controller
             'byDay' => Appointment::query()->with(['patient', 'treatment'])
                 ->where('starts_at', '>=', $from->copy()->startOfDay())->where('starts_at', '<=', $to->copy()->endOfDay())
                 ->when($request->integer('treatment'), fn ($query, $id) => $query->where('treatment_id', $id))
-                ->when($show, fn ($query, $type) => $query->where('type', $type))
+                ->when($show === 'repeat', fn ($query) => $query->whereHas('patient.visits', fn ($visits) => $visits->where('status', VisitStatus::Completed)))
+                ->when($show && $show !== 'repeat', fn ($query) => $query->where('type', $show))
                 ->orderBy('starts_at')->get()->groupBy(fn (Appointment $a) => $a->starts_at->toDateString()),
             'slots' => $view === 'day' ? $this->appointments->slots($date) : [],
             'treatments' => Treatment::query()->active()->orderBy('name')->get(['id', 'name', 'color']),
@@ -61,7 +63,21 @@ class AppointmentController extends Controller
     {
         $followUp = FollowUp::query()->with(['patient', 'patientTreatment'])->find($request->integer('follow_up'));
 
-        return $this->form(null, $followUp?->patient ?? Patient::query()->find($request->integer('patient')), $followUp, $request->input('date'), $request->input('time'));
+        // Booking again after a cancelled or missed appointment starts from the same details.
+        $again = Appointment::query()->with('patient')->find($request->integer('again'));
+
+        return $this->form(null, $followUp?->patient ?? $again?->patient ?? Patient::query()->find($request->integer('patient')), $followUp, $request->input('date'), $request->input('time'), $again);
+    }
+
+    public function show(Appointment $appointment): View
+    {
+        $appointment->load(['patient.latestHistory.conditions', 'treatment', 'visit.consultation', 'followUp', 'creator']);
+
+        return view('appointments.show', [
+            'appointment' => $appointment, 'patient' => $appointment->patient,
+            'repeat' => $appointment->patient->visits()->where('status', VisitStatus::Completed)->count(),
+            'cancelReasons' => LookupOption::query()->active()->where('group', 'cancel_reason')->orderBy('sort_order')->pluck('value'),
+        ]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -109,10 +125,10 @@ class AppointmentController extends Controller
         return response()->json($this->appointments->slots(Carbon::parse($data['date']), $data['except'] ?? null));
     }
 
-    private function form(?Appointment $appointment, ?Patient $patient, ?FollowUp $followUp, ?string $date, ?string $time): View
+    private function form(?Appointment $appointment, ?Patient $patient, ?FollowUp $followUp, ?string $date, ?string $time, ?Appointment $again = null): View
     {
         return view('appointments.form', [
-            'appointment' => $appointment, 'patient' => $patient, 'followUp' => $followUp,
+            'appointment' => $appointment, 'patient' => $patient, 'followUp' => $followUp, 'source' => $appointment ?? $again,
             'date' => $date ?: ($followUp && $followUp->due_date->isFuture() ? $followUp->due_date->toDateString() : today()->toDateString()),
             'time' => $time, 'types' => VisitType::cases(),
             'treatments' => Treatment::query()->active()->orderBy('name')->get(['id', 'name', 'duration_minutes']),

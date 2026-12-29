@@ -31,7 +31,7 @@ erDiagram
 ## Rules the schema relies on
 
 - **Nothing clinical is overwritten.** Medical histories, vital signs, consents, tooth records, treatment sessions, addenda and audit entries can only be added; the application refuses to change or delete them. A revised prescription is a new row, and the earlier one is marked superseded.
-- **Nothing used is deleted.** Foreign keys refuse to delete a referenced row. Library entries are switched off and patients are archived.
+- **Nothing used is deleted.** Foreign keys refuse to delete a referenced row. Used library entries are switched off and patients with records are archived; only unused ones can be deleted.
 - **Printed records keep their wording.** Diagnosis, medicine, treatment and price are copied onto the clinical or billing record, so later library edits do not alter history.
 - **Money** is stored as exact decimals in rupees.
 - **Numbers** (patient, prescription, invoice, receipt) come from `sequences`, locked while in use, so they are unique and without gaps. Yearly numbers restart on 1 April.

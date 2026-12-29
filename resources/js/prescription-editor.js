@@ -2,11 +2,11 @@
 export default ({ medicines, options, foodTimings }) => ({
     items: [], medicineTerm: '', medicines, foodTimings,
 
-    medicineLabel(id) { return medicines.find((m) => m.id === id)?.label ?? 'Removed medicine'; },
+    medicineLabel(id) { return this.medicines.find((m) => m.id === id)?.label ?? 'Removed medicine'; },
     get medicineGroups() {
         const term = this.medicineTerm.trim().toLowerCase();
         const groups = {};
-        medicines.filter((m) => m.active !== false && (!term || `${m.label} ${m.category}`.toLowerCase().includes(term)))
+        this.medicines.filter((m) => m.active !== false && (!term || `${m.label} ${m.category}`.toLowerCase().includes(term)))
             .forEach((m) => (groups[m.category || 'Other'] ??= []).push(m));
         return Object.entries(groups).sort(([a], [b]) => a.localeCompare(b));
     },
@@ -21,6 +21,14 @@ export default ({ medicines, options, foodTimings }) => ({
             medicine_id: medicine.id, label: medicine.label, dosage: medicine.dosage, frequency: medicine.frequency,
             duration: medicine.duration, food_timing: medicine.food_timing, instructions: medicine.instructions, ...override,
         });
+    },
+    /** A medicine just added to the catalog is offered and picked straight away. */
+    medicineAdded({ library, entry }) {
+        if (library !== 'medicines') return;
+        this.medicines.push(entry);
+        this.medicineTerm = '';
+        this.addMedicine(entry);
+        this.changed();
     },
     removeItem(index) { this.items.splice(index, 1); this.changed(); },
     /** Library choices, plus the present value when it is not one of them. */

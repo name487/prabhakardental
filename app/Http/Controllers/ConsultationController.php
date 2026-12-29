@@ -56,10 +56,7 @@ class ConsultationController extends Controller
                 'diagnoses' => Diagnosis::query()->active()->orderBy('category')->orderBy('name')->get(['id', 'name', 'category']),
                 'treatments' => Treatment::query()->active()->orderBy('category')->orderBy('name')->get(['id', 'name', 'category', 'price', 'per_tooth', 'default_sessions']),
                 'toothConditions' => ToothCondition::query()->active()->orderBy('sort_order')->get(['id', 'name', 'symbol', 'color']),
-                'medicines' => Medicine::query()->active()->orderBy('name')->get()->map(fn (Medicine $m) => [
-                    'id' => $m->id, 'label' => $m->label(), 'category' => $m->category, 'dosage' => $m->dosage, 'frequency' => $m->frequency,
-                    'duration' => $m->duration, 'food_timing' => $m->food_timing?->value, 'instructions' => $m->instructions,
-                ]),
+                'medicines' => Medicine::query()->active()->orderBy('name')->get()->map(fn (Medicine $m) => $m->forPrescribing()),
                 'templates' => PrescriptionTemplate::query()->active()->orderBy('name')->get(['id', 'name', 'clinical_advice', 'items']),
                 'options' => LookupOption::query()->active()->orderBy('sort_order')->orderBy('id')->get()->groupBy('group')->map->pluck('value'),
                 'foodTimings' => collect(FoodTiming::cases())->map(fn ($t) => ['value' => $t->value, 'label' => $t->label()]),

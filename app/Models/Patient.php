@@ -136,6 +136,13 @@ class Patient extends Model
     }
 
     /** Up to two letters for the round marker beside a name. */
+    /** Whether anything beyond registration details has been recorded. */
+    public function hasRecords(): bool
+    {
+        return collect(['visits', 'appointments', 'consultations', 'treatments', 'followUps', 'invoices', 'payments', 'contactLogs'])
+            ->contains(fn (string $relation) => $this->{$relation}()->exists());
+    }
+
     public function initials(): string
     {
         return collect(explode(' ', $this->name))->filter()->take(2)->map(fn (string $part) => mb_strtoupper(mb_substr($part, 0, 1)))->implode('');

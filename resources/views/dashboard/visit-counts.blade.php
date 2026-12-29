@@ -1,0 +1,2 @@
+@php($counted = $visits->where('status', '!=', \App\Enums\VisitStatus::Cancelled))
+<p class="hint">{{ $counted->count() }} {{ Str::plural('visit', $counted->count()) }} · {{ $counted->filter(fn ($v) => $v->invoices->contains(fn ($i) => $i->status !== \App\Enums\InvoiceStatus::Cancelled))->count() }} billed · {{ $counted->filter(fn ($v) => $v->consultation?->followUp?->appointment_id)->count() }} booked again</p>

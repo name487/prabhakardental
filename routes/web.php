@@ -47,6 +47,7 @@ Route::middleware('auth')->group(function () {
         Route::get('patients/{patient}/timeline', [PatientController::class, 'timeline'])->name('patients.timeline');
     });
     Route::post('patients/{patient}/archive', [PatientController::class, 'archive'])->middleware('can:patients.archive')->name('patients.archive');
+    Route::delete('patients/{patient}', [PatientController::class, 'destroy'])->middleware('can:patients.delete')->name('patients.destroy');
     Route::get('patients/{patient}/export', [PatientController::class, 'export'])->middleware('can:clinical.view')->name('patients.export');
 
     Route::middleware('can:vitals.manage')->group(function () {
@@ -62,7 +63,7 @@ Route::middleware('auth')->group(function () {
         Route::get('appointments/slots', [AppointmentController::class, 'slots'])->name('appointments.slots');
         Route::post('appointments/{appointment}/check-in', [VisitController::class, 'checkInAppointment'])->name('appointments.check-in');
         Route::post('appointments/{appointment}/close', [AppointmentController::class, 'close'])->name('appointments.close');
-        Route::resource('appointments', AppointmentController::class)->only(['index', 'create', 'store', 'edit', 'update']);
+        Route::resource('appointments', AppointmentController::class)->only(['index', 'create', 'store', 'show', 'edit', 'update']);
     });
 
     Route::middleware('can:followups.manage')->group(function () {
@@ -114,6 +115,8 @@ Route::middleware('auth')->group(function () {
     // Each library checks its own ability, because prices are administrator-only.
     Route::get('libraries/{library}', [LibraryController::class, 'index'])->name('libraries.index');
     Route::post('libraries/{library}', [LibraryController::class, 'store'])->name('libraries.store');
+    Route::post('libraries/{library}/quick', [LibraryController::class, 'quick'])->name('libraries.quick')->whereIn('library', ['treatments', 'medicines']);
+    Route::delete('libraries/{library}/{id}', [LibraryController::class, 'destroy'])->name('libraries.destroy')->whereNumber('id');
     Route::put('libraries/{library}/{id}', [LibraryController::class, 'update'])->name('libraries.update')->whereNumber('id');
     Route::post('libraries/{library}/{id}/toggle', [LibraryController::class, 'toggle'])->name('libraries.toggle')->whereNumber('id');
 

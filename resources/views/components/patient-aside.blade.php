@@ -5,6 +5,8 @@
     $vitals = $patient->latestVitals;
     $next = $patient->appointments()->where('status', 'booked')->where('starts_at', '>=', now())->orderBy('starts_at')->first();
     $earlier = $patient->visits()->where('status', 'completed')->when($visit, fn ($q) => $q->whereKeyNot($visit->id))->latest('visit_date')->latest('id')->get(['id', 'visit_date', 'type']);
+    $clinical = auth()->user()->can('clinical.view');
+    $recent = $clinical ? $earlier->take(5)->load(['consultation.diagnoses', 'consultation.treatments.teeth', 'consultation.prescriptions' => fn ($q) => $q->with('items')->where('status', 'approved')]) : $earlier->take(3);
     $balance = $patient->outstandingBalance();
 @endphp
 <aside class="card text-sm lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto" aria-label="Patient summary">
@@ -20,6 +22,13 @@
         @if ($history?->current_medicines)<div><dt>Taking now</dt><dd class="whitespace-pre-line">{{ $history->current_medicines }}</dd></div>@endif
         <div><dt>Next appointment</dt><dd>{{ $next?->starts_at->format('d M Y, h:i A') ?? 'None booked' }}</dd></div>
         @if ((float) $balance > 0)<div><dt>Balance due</dt><dd class="font-semibold text-red-700">@money($balance)</dd></div>@endif
-        <div><dt>Earlier visits</dt><dd>{{ $earlier->count() ?: 'First visit' }}</dd>@foreach ($earlier->take(3) as $past)<dd class="text-slate-500">{{ $past->visit_date->format('d M Y') }} · {{ $past->type->label() }}</dd>@endforeach</div>
+        <div><dt>Earlier visits</dt><dd>{{ $earlier->count() ?: 'First visit' }}</dd>
+            @foreach ($recent as $past)
+                @php($c = $clinical ? $past->consultation : null)
+                <dd class="mt-2 border-t border-slate-100 pt-2"><span class="code text-slate-500">{{ $past->visit_date->format('d M Y') }}</span>
+                    <span class="block font-medium">{{ $c?->diagnoses->map(fn ($d) => $d->name.($d->tooth_number ? " ({$d->tooth_number})" : ''))->implode(', ') ?: $past->type->label() }}</span>
+                    @if ($c?->treatments->isNotEmpty())<span class="block text-slate-500">{{ $c->treatments->map(fn ($t) => $t->name.($t->teethLabel() ? " ({$t->teethLabel()})" : ''))->implode(', ') }}</span>@endif
+                    @if ($c && $medicines = $c->prescriptions->flatMap->items->pluck('name')->unique()->implode(', '))<span class="block text-slate-500">Rx: {{ $medicines }}</span>@endif</dd>
+            @endforeach</div>
     </dl>
 </aside>

@@ -10,16 +10,20 @@ A visit has six steps, shown across the top. Reception does the first two; the d
 
 1. **Registration**. Press **Start a visit** (or **New visit**) and answer "Is this an existing patient?"
    - **Yes**: search by name, mobile or patient ID, then choose the visit type and complaint and enter vital signs.
-   - **No**: enter name, mobile, age or date of birth, and gender. A parent or guardian is required for anyone under 18. Fill in medical history and allergies: **the prescription warning depends on them**. Read out the privacy notice, tick the agreement, and press **Register and continue**.
+   - **No**: enter name, mobile, age or date of birth, and gender. A parent or guardian is required for anyone under 18. Fill in medical history and allergies: **the prescription warning depends on them**. For conditions, allergies and sensitivity that are not listed, type each one and press Enter. Read out the privacy notice, tick the agreement, and press **Register and continue**.
    - If a yellow notice says the person may already be registered, open that profile. Only tick "This is a different person" when it is, such as a family member on the same phone.
-2. **Payment & billing**. Bill now, or press **Bill later, send to doctor**. Treatments added from the price list are matched to what the doctor records at this visit, so they are not charged twice.
+2. **Payment & billing**. Bill now, or press **Bill later, send to doctor**. Treatments added from the price list are matched to what the doctor records at this visit, so they are not charged twice. Under **Additional charges** you can bill anything else, with a quantity and a rate.
 
 The patient is in today's queue as soon as step 1 is saved. For a booked patient you can also press **Check in** beside the appointment.
+
+### Taking a later payment
+
+Open the patient's file. Under **Visit history**, press **Record payment** beside the bill that is due.
 
 ### Appointments
 
 - **Calendar > New appointment**. Only free times can be chosen; two people cannot be given the same time.
-- Use **Day**, **Week** and **Month**, and filter by follow-ups, new patients or treatment. The bar on each day shows how busy it is. Press **+** on a day to book on it.
+- Use **Day**, **Week** and **Month**, and filter by follow-ups, new patients, repeat patients or treatment. Open an appointment to see its details, start the visit, change it, cancel it, or book again after a cancelled or missed one. The bar on each day shows how busy it is. Press **+** on a day to book on it.
 - **Change** moves an appointment, cancels it with a reason, or marks **Did not come**.
 
 ### Follow-ups
@@ -42,7 +46,7 @@ A wrong payment or invoice can only be reversed by an administrator, who gives a
 Everything saves as you go; wait for **All changes saved** before closing the page. The patient's allergies, vital signs and medicines stay beside every step.
 
 3. **Consultation**. Under **Examination & diagnosis**, tap complaints and findings or type, tap one or more teeth, then the condition, then the diagnoses. With no tooth selected, a diagnosis is general. Under **Treatment & plan**, choose the status and tap a treatment; **Record session** notes what was done today. The treatment plan is printed on the prescription.
-4. **Prescription**. Tap a medicine; its usual dose is filled in. **Check and change every line**, or use one of your templates. If an allergy matches, you must review the warning. The absence of a warning is not a safety check.
+4. **Prescription**. Tap a medicine; its usual dose is filled in. **Check and change every line**, or use one of your templates. If an allergy matches, you must review the warning. The absence of a warning is not a safety check. If a medicine or treatment is missing, press **Add a medicine that is not listed** or **Add a treatment that is not listed**. Give a new medicine its allergy keywords, or only its own name is compared with the patient's allergies.
 5. **Save & print**. Read the preview, set when the next visit is due, tick that you approve, and press **Save visit**. Then print the prescription and bill anything still open.
 6. **Follow-up**. Book the next visit now, or finish. If you do not book, the due date stays on the follow-up list.
 
@@ -76,3 +80,8 @@ You also void payments and cancel invoices (from the invoice), and archive patie
 | "Page expired" | You were signed out for inactivity. Sign in and repeat the last step. |
 | "Not saved" on the consultation | The connection dropped. Press **Try again** before leaving the page. |
 | Forgotten password | Ask the administrator. If it is the administrator's own, see [Deployment](DEPLOYMENT.md). |
+
+## Deleting
+
+- **Catalog entries**: **Delete** works only while an entry has never been used. Otherwise press **Active** to switch it off; existing records keep it.
+- **Patients**: the administrator can delete a profile registered by mistake, in the patient file under **Consent & privacy**. Once there is a visit, appointment, follow-up or bill, the profile can only be archived.

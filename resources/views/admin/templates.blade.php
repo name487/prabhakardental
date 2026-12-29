@@ -12,4 +12,5 @@
             <div class="mb-4 grid gap-4 md:grid-cols-2"><label><span class="label">Name *</span><input name="name" class="input" x-model="name" required maxlength="150"></label><label><span class="label">Advice</span><input name="clinical_advice" class="input" x-model="advice" maxlength="250"></label></div>
             <div class="grid gap-5 lg:grid-cols-[1fr_20rem]"><div class="space-y-3"><p class="hint" x-show="!items.length">Pick medicines from the list.</p><template x-for="(item, index) in items" :key="item.medicine_id"><x-rx-item prefix="items"/></template></div><div><x-medicine-picker/></div></div>
             <div class="mt-5 flex gap-2"><button class="btn btn-primary" :disabled="!items.length">Save template</button><button type="button" class="btn btn-secondary" data-close>Cancel</button></div></form></dialog></div>
+    <x-quick-add library="medicines"/>
 </x-layout>

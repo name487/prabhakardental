@@ -81,7 +81,11 @@ class BillingService
             }
             foreach ($data['additional'] ?? [] as $line) {
                 if (Money::toPaise($line['amount'] ?? 0) > 0) {
-                    $items[] = ['type' => 'additional', 'description' => $line['description'], 'amount' => $line['amount']];
+                    $quantity = (int) ($line['quantity'] ?? 1);
+                    $items[] = [
+                        'type' => 'additional', 'description' => $line['description'].($quantity > 1 ? " × {$quantity}" : ''),
+                        'amount' => Money::fromPaise(Money::toPaise($line['amount']) * $quantity),
+                    ];
                 }
             }
             if ($items === []) {

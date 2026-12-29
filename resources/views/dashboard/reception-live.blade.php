@@ -1,7 +1,7 @@
 <x-stats :stats="$stats"/>
 <div class="mt-5 grid items-start gap-5 xl:grid-cols-3">
     <section class="card xl:col-span-2">
-        <div class="card-head"><h2>Today's visits</h2><p class="hint">In token order</p></div>
+        <div class="card-head"><h2>Today's visits</h2>@include('dashboard.visit-counts')</div>
         @if ($visits->isEmpty())
             <x-empty>No one has checked in yet today.</x-empty>
         @else
@@ -42,9 +42,10 @@
                 <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-3 last:border-0">
                     <div class="min-w-0"><p class="text-sm"><span class="code font-semibold">{{ $appointment->starts_at->format('h:i A') }}</span> <a class="link" href="{{ route('patients.show', $appointment->patient) }}">{{ $appointment->patient->name }}</a></p>
                         <p class="hint truncate">{{ $appointment->type->label() }}{{ $appointment->treatment ? ' · '.$appointment->treatment->name : '' }}</p></div>
+                    <div class="flex shrink-0 gap-2"><a class="btn btn-secondary btn-sm" href="{{ route('appointments.show', $appointment) }}">Details</a>
                     @if ($appointment->starts_at->isToday())
                         <form method="post" action="{{ route('appointments.check-in', $appointment) }}">@csrf<button class="btn btn-primary btn-sm">Check in</button></form>
-                    @endif
+                    @endif</div>
                 </div>
             @endforeach
         @empty

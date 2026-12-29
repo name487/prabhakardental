@@ -12,14 +12,10 @@
         </fieldset>
     @endforeach
     <div class="grid gap-4 md:grid-cols-2">
-        <x-field name="other_conditions" label="Other conditions or comorbidities" :value="$history?->other_conditions" hint="Separate with commas"/>
-        <x-field name="other_allergies" label="Other allergies" :value="$history?->other_allergies" hint="Separate with commas"/>
+        <x-tag-input name="other_conditions" label="Other conditions or comorbidities" :value="$history?->other_conditions" tone="amber"/>
+        <x-tag-input name="other_allergies" label="Other allergies" :value="$history?->other_allergies" tone="red"/>
         <x-field name="allergy_notes" label="Allergy reaction notes" :value="$history?->allergy_notes" hint="For example: rash and swelling after penicillin in 2019"/>
-        <div x-data="{ value: @js(old('sensitivities', $history?->sensitivities) ?? ''), get list() { return this.value.split(',').map((v) => v.trim()).filter(Boolean); }, toggle(v) { this.value = (this.list.includes(v) ? this.list.filter((x) => x !== v) : [...this.list, v]).join(', '); } }">
-            <label class="label" for="sensitivities">Tooth sensitivity</label>
-            <div class="mb-2 flex flex-wrap gap-1.5">@foreach (['Cold', 'Hot', 'Sweet', 'Biting pressure', 'Brushing'] as $trigger)<button type="button" class="chip" :class="list.includes('{{ $trigger }}') && 'chip-on'" @click="toggle('{{ $trigger }}')">{{ $trigger }}</button>@endforeach</div>
-            <input id="sensitivities" name="sensitivities" class="input" maxlength="2000" x-model="value" placeholder="Add where and how severe, separated by commas">
-        </div>
+        <x-tag-input name="sensitivities" label="Tooth sensitivity" :value="$history?->sensitivities" :suggestions="['Cold', 'Hot', 'Sweet', 'Biting pressure', 'Brushing']" placeholder="For example: lower left, mild"/>
         <x-field name="current_medicines" label="Current medicines" type="textarea" :value="$history?->current_medicines"/>
         <x-field name="previous_medical_history" label="Previous medical history" type="textarea" :value="$history?->previous_medical_history"/>
         <x-field name="previous_dental_history" label="Previous dental history" type="textarea" :value="$history?->previous_dental_history"/>
