@@ -14,6 +14,7 @@ use App\Models\Setting;
 use App\Models\Treatment;
 use App\Models\Visit;
 use App\Services\BillingService;
+use App\Services\VisitService;
 use App\Support\Money;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
@@ -51,9 +52,7 @@ class InvoiceController extends Controller
     {
         // Step 2 of the guided visit when a visit is named; otherwise a stand-alone bill.
         $guided = $request->filled('visit') ? $patient->visits()->with(['invoices.items', 'consultation'])->findOrFail($request->integer('visit')) : null;
-        if ($guided) {
-            $patient->load(['latestHistory.conditions', 'latestVitals']);
-        }
+        $patient->load(['latestHistory.conditions', 'latestVitals']);
         $visit = $patient->visits()->whereDate('visit_date', today())->where('status', '!=', VisitStatus::Cancelled)
             ->whereDoesntHave('invoices', fn ($q) => $q->where('status', '!=', InvoiceStatus::Cancelled))->latest('id')->first();
 
@@ -63,11 +62,11 @@ class InvoiceController extends Controller
             'patient' => $patient, 'visit' => $visit, 'treatments' => $this->billing->billable($patient),
             'fees' => ['new' => Setting::get('new_consultation_fee'), 'follow_up' => Setting::get('follow_up_consultation_fee')],
             'fee' => ! $visit ? '0' : Setting::get($visit->type === VisitType::New ? 'new_consultation_fee' : 'follow_up_consultation_fee'),
-            'methods' => PaymentMethod::cases(), 'outstanding' => $patient->outstandingBalance(),
+            'methods' => PaymentMethod::cases(),
         ]);
     }
 
-    public function store(Request $request, Patient $patient): RedirectResponse
+    public function store(Request $request, Patient $patient, VisitService $visits): RedirectResponse
     {
         $data = $request->validate([
             'visit_id' => ['nullable', Rule::exists('visits', 'id')->where('patient_id', $patient->id)],
@@ -89,6 +88,10 @@ class InvoiceController extends Controller
             'reference' => ['nullable', 'string', 'max:100'],
         ]);
         $invoice = $this->billing->createInvoice($patient, $data, $request->user());
+        $visit = $invoice->visit;
+        if ($request->boolean('start') && $visit && $request->user()->can('clinical.manage') && ($visit->consultation || $visit->status === VisitStatus::Waiting)) {
+            return redirect()->route('consultations.show', $visits->startConsultation($visit))->with('status', "Invoice {$invoice->invoice_number} created.");
+        }
 
         return redirect()->to($request->boolean('guided') && $invoice->visit_id ? route('invoices.create', [$patient, 'visit' => $invoice->visit_id]) : route('invoices.show', $invoice))
             ->with('status', "Invoice {$invoice->invoice_number} created.");

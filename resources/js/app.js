@@ -85,14 +85,14 @@ Alpine.data('patientForm', (url, except = null) => ({
     }, 400),
 }));
 
-Alpine.data('appointmentForm', (url, { date, time, duration, except }) => ({
-    date, time, duration, slots: [], loading: false, error: '',
-    init() { this.load(); this.$watch('date', () => { this.time = ''; this.load(); }); },
+Alpine.data('appointmentForm', (url, { date, time, duration, except, wait = false }) => ({
+    date, time, duration, slots: [], loading: false, error: '', ready: false,
+    init() { if (!wait) this.load(); this.$watch('date', () => { this.time = ''; this.load(); }); },
     async load() {
         if (!this.date) return;
         this.loading = true; this.error = '';
         try { this.slots = await api(`${url}?date=${this.date}${except ? `&except=${except}` : ''}`); } catch (error) { this.error = error.message; }
-        this.loading = false;
+        this.loading = false; this.ready = true;
     },
     treatment(event) { const minutes = event.target.selectedOptions[0]?.dataset.minutes; if (minutes) this.duration = Number(minutes); },
     label(value) { const [h, m] = value.split(':').map(Number); return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; },
@@ -138,23 +138,35 @@ Alpine.data('quickAdd', (library, url) => ({
 const paise = (value) => Math.round((parseFloat(value) || 0) * 100);
 export const rupees = (value) => `₹${(value / 100).toLocaleString('en-IN', { minimumFractionDigits: value % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
 Alpine.data('invoiceForm', () => ({
-    fee: '0', treatments: [], selected: [], catalogue: [], lines: [], extra: [], discount: '', paid: '', method: 'cash',
-    init() { Object.assign(this, pageData('invoice-data')); },
+    fee: '0', treatments: [], selected: [], catalogue: [], lines: [], discount: '', paid: '', method: 'cash', follow: false,
+    init() {
+        Object.assign(this, pageData('invoice-data'));
+        // Until someone changes it, the amount paid stays equal to the total.
+        this.$watch('total', () => this.payInFull());
+        this.$watch('follow', () => this.payInFull());
+        this.payInFull();
+    },
+    payInFull() { if (this.follow) this.paid = (this.total / 100).toFixed(2).replace('.00', ''); },
     get subtotal() {
         return paise(this.fee) + this.treatments.filter((t) => this.selected.includes(String(t.id))).reduce((sum, t) => sum + paise(t.charges), 0)
-            + this.lines.reduce((sum, line) => sum + this.lineTotal(line), 0)
-            + this.extra.reduce((sum, line) => sum + paise(line.amount) * (parseInt(line.quantity, 10) || 1), 0);
+            + this.lines.reduce((sum, line) => sum + this.lineTotal(line), 0);
     },
     lineTotal(line) { return paise(line.amount) * (parseInt(line.quantity, 10) || 0); },
-    treatmentName(id) { return this.catalogue.find((t) => t.id === Number(id))?.name ?? ''; },
-    addLine(event) {
-        const treatment = this.catalogue.find((t) => t.id === Number(event.target.value));
-        event.target.value = '';
-        if (treatment) this.lines.push({ treatment_id: treatment.id, quantity: 1, amount: treatment.price });
+    addItem() { this.lines.push({ name: '', treatment_id: null, quantity: 1, amount: '' }); },
+    /** A name from the price list brings its price and is matched to what the doctor records; anything else is an extra charge. */
+    match(line) {
+        const treatment = this.catalogue.find((t) => t.name.toLowerCase() === line.name.trim().toLowerCase());
+        if (treatment && line.treatment_id !== treatment.id) line.amount = treatment.price;
+        line.treatment_id = treatment?.id ?? null;
+    },
+    addTreatment({ library, entry }) {
+        if (library !== 'treatments') return;
+        this.catalogue.push(entry);
+        this.lines.push({ name: entry.name, treatment_id: entry.id, quantity: 1, amount: entry.price });
     },
     get total() { return Math.max(0, this.subtotal - paise(this.discount)); },
     get balance() { return this.total - paise(this.paid); },
-    rupees,
+    rupees, paise,
 }));
 
 Alpine.data('prescriptionTemplates', () => Object.defineProperties({

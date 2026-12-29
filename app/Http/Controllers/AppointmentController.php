@@ -90,6 +90,10 @@ class AppointmentController extends Controller
 
         $consultation = $request->integer('consultation') ? $appointment->patient->consultations()->find($request->integer('consultation')) : null;
 
+        if ($request->input('back') === 'patient') {
+            return redirect()->route('patients.show', $appointment->patient)->with('status', 'Appointment booked for '.$appointment->starts_at->format('d M Y, h:i A').'.');
+        }
+
         return redirect()->to($consultation && $request->user()->can('clinical.manage') ? route('consultations.show', $consultation).'#followup' : route('appointments.index', ['date' => $appointment->starts_at->toDateString()]))
             ->with('status', 'Booked '.$appointment->patient->name.' for '.$appointment->starts_at->format('d M Y, h:i A').'.');
     }

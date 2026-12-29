@@ -12,6 +12,7 @@ use App\Models\LookupOption;
 use App\Models\MedicalCondition;
 use App\Models\Patient;
 use App\Models\Setting;
+use App\Models\Treatment;
 use App\Services\PatientService;
 use App\Services\PrescriptionService;
 use App\Services\TimelineService;
@@ -139,6 +140,10 @@ class PatientController extends Controller
             'treatments' => $clinical ? $patient->treatments()->with(['teeth', 'sessions'])->latest('id')->get() : collect(),
             'prescriptions' => $request->user()->can('prescriptions.print') ? $patient->prescriptions()->with('items')->whereNotNull('approved_at')->latest('id')->get() : collect(),
             'conditions' => MedicalCondition::query()->active()->orderBy('sort_order')->get(),
+            'booking' => $request->user()->can('appointments.manage') ? [
+                'treatments' => Treatment::query()->active()->orderBy('name')->get(['id', 'name', 'duration_minutes']), 'slotMinutes' => Setting::int('slot_minutes'),
+                'returning' => $patient->visits()->where('status', VisitStatus::Completed)->exists(),
+            ] : null,
         ]);
     }
 

@@ -5,23 +5,25 @@
             <div class="flex items-center gap-3.5">
                 <a href="{{ route('patients.index') }}" class="round" aria-label="All patients"><span aria-hidden="true">←</span></a>
                 <span class="avatar avatar-lg" aria-hidden="true">{{ $patient->initials() }}</span>
-                <div><p class="eyebrow">Patient file · <span class="code">{{ $patient->patient_code }}</span></p>
-                <h1>{{ $patient->name }}</h1>
-                <p class="mt-0.5 text-sm text-slate-600">{{ $patient->ageGender() }} · <x-phone :patient="$patient"/>@if ($patient->blood_group) · {{ $patient->blood_group }}@endif · Registered {{ $patient->registered_on->format('d M Y') }}</p></div>
+                <div><h1>{{ $patient->name }}</h1>
+                <p class="mt-0.5 text-sm text-slate-600"><span class="code">{{ $patient->patient_code }}</span> · {{ $patient->ageGender() }} · <x-phone :patient="$patient"/>@if ($patient->address) · {{ Str::limit($patient->address, 60) }}@endif</p></div>
             </div>
-            <div class="flex flex-wrap gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+                @canany(['appointments.manage', 'billing.manage'])<details class="relative"><summary class="btn btn-secondary list-none">More</summary><div class="absolute right-0 z-30 mt-1 w-52 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl max-sm:left-0">
+                    @if ($user->can('appointments.manage') && ! $patient->archived_at && (! $todayVisit || $todayVisit->status->value === 'completed'))<button type="button" class="menu-item" data-open="check-in">Check in only</button>@endif
+                    @can('billing.manage')<a href="{{ route('invoices.create', $patient) }}" class="menu-item">Create bill</a>@endcan
+                    @can('followups.manage')<button type="button" class="menu-item" data-open="follow-up">Add follow-up</button>@endcan
+                    <a href="{{ route('patients.timeline', $patient) }}" class="menu-item">Full history</a></div></details>@endcanany
+                @can('patients.manage')<a href="{{ route('patients.edit', $patient) }}" class="btn btn-secondary">Edit details</a>@endcan
                 @if ($user->can('appointments.manage') && ! $patient->archived_at)
+                    <button type="button" class="btn btn-secondary border-brand-600! text-brand-700!" data-open="book" @click="$dispatch('book-open')">Book appointment</button>
                     @if ($todayVisit && $todayVisit->status->value !== 'completed')
                         <span class="btn border border-slate-200 bg-slate-50">Token {{ $todayVisit->token_number }} · {{ $todayVisit->status->label() }}</span>
                         @can('clinical.manage')<form method="post" action="{{ route('visits.start', $todayVisit) }}">@csrf<button class="btn btn-primary">Open consultation</button></form>@endcan
                     @else
                         <a href="{{ route('visits.create', ['patient' => $patient->id]) }}" class="btn btn-primary">Start visit</a>
-                        <button type="button" class="btn btn-secondary" data-open="check-in">Check in only</button>
                     @endif
-                    <a href="{{ route('appointments.create', ['patient' => $patient->id]) }}" class="btn btn-secondary">Book appointment</a>
                 @endif
-                @can('billing.manage')<a href="{{ route('invoices.create', $patient) }}" class="btn btn-secondary">Create bill</a>@endcan
-                @can('patients.manage')<a href="{{ route('patients.edit', $patient) }}" class="btn btn-secondary">Edit details</a>@endcan
             </div>
     </div>
     @if ($patient->archived_at)<p class="mb-5"><x-badge tone="gray">Archived</x-badge></p>@endif
@@ -30,75 +32,77 @@
             @foreach (array_filter(['overview' => 'Overview', 'vitals' => 'Vitals & medical history', 'clinical' => $clinical ? 'Consultations & treatment' : null, 'billing' => 'Bills', 'consent' => 'Consent & privacy']) as $key => $label)
                 <button type="button" role="tab" class="tab" :class="tab === '{{ $key }}' && 'tab-on'" :aria-selected="tab === '{{ $key }}'" @click="tab = '{{ $key }}'">{{ $label }}</button>
             @endforeach
-            <a class="tab" href="{{ route('patients.timeline', $patient) }}">Full history</a>
         </div>
 
     @php($history = $patient->latestHistory)
     <div x-show="tab === 'overview'" class="grid items-start gap-5 lg:grid-cols-[21rem_minmax(0,1fr)]">
-      <div class="space-y-5">
-        <section class="card"><div class="card-head"><h2>Medical profile</h2><button type="button" class="link text-sm" @click="tab = 'vitals'">Update</button></div>
-            <div class="flex flex-wrap gap-1.5 px-5 pt-4"><x-patient-alerts :history="$history"/></div>
-            <dl class="space-y-3 p-5 text-sm [&_dt]:text-xs [&_dt]:text-slate-500">
-                @foreach (['Reaction notes' => $history?->allergy_notes, 'Tooth sensitivity' => $history ? implode(', ', $history->sensitivityNames()) : null, 'Sensitivity details' => $history?->sensitivity_notes, 'Taking now' => $history?->current_medicines, 'Latest vital signs' => $patient->latestVitals ? $patient->latestVitals->summary().' ('.$patient->latestVitals->created_at->format('d M Y').')' : null] as $label => $value)
-                    <div><dt>{{ $label }}</dt><dd class="whitespace-pre-line">{{ $value ?: '–' }}</dd></div>
-                @endforeach
-            </dl></section>
-        <section class="card"><div class="card-head"><h2>Contact</h2></div>
-            <dl class="grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-2.5 p-5 text-sm">
-                @foreach (['Date of birth' => $patient->dob_is_estimated ? 'About '.$patient->date_of_birth->year.' (from age)' : $patient->date_of_birth->format('d M Y'), 'Address' => $patient->address, 'Email' => $patient->email, 'Emergency contact' => trim($patient->emergency_contact_name.' '.$patient->emergency_contact_phone), 'Guardian' => trim($patient->guardian_name.($patient->guardian_relation ? " ({$patient->guardian_relation})" : '').' '.$patient->guardian_phone)] as $label => $value)
-                    <dt class="text-slate-500">{{ $label }}</dt><dd class="whitespace-pre-line">{{ $value ?: '–' }}</dd>
-                @endforeach
-            </dl></section>
-        <section class="card"><div class="card-head"><h2>Appointments</h2></div>
+      <section class="card p-5 [&_h3]:font-display [&_h3]:font-bold [&_h3]:text-slate-900">
+        <div class="flex items-center justify-between gap-3"><h2>Medical profile</h2><button type="button" class="link text-sm" @click="tab = 'vitals'">Update</button></div>
+        <div class="mt-3 flex flex-wrap gap-1.5"><x-patient-alerts :history="$history"/></div>
+        <dl class="facts mt-4">
+            @foreach ([
+                'Vitals' => $patient->latestVitals?->summary() ?: '–', 'Conditions' => $history?->conditionNames()->implode(', ') ?: '–',
+                'Sensitivity' => trim(implode(', ', $history?->sensitivityNames() ?? []).($history?->sensitivity_notes ? "\n{$history->sensitivity_notes}" : '')) ?: '–',
+                'Allergies' => trim(($history?->allergyNames()->implode(', ') ?: ($history?->deniesAllergies() ? 'None known' : 'Not recorded')).($history?->allergy_notes ? "\n{$history->allergy_notes}" : '')),
+                'Taking' => $history?->current_medicines, 'Registered' => $patient->registered_on->format('d M Y'), 'Birth date' => $patient->dob_is_estimated ? null : $patient->date_of_birth->format('d M Y'),
+                'Blood group' => $patient->blood_group, 'Address' => $patient->address, 'Email' => $patient->email, 'Emergency' => trim($patient->emergency_contact_name.' '.$patient->emergency_contact_phone),
+                'Guardian' => trim($patient->guardian_name.($patient->guardian_relation ? " ({$patient->guardian_relation})" : '').' '.$patient->guardian_phone),
+            ] as $label => $value)
+                @if ($value)<dt>{{ $label }}</dt><dd class="whitespace-pre-line">{{ $value }}</dd>@endif
+            @endforeach
+        </dl>
+        <div class="mt-5 border-t border-slate-200 pt-4"><h3>Appointments</h3>
             @forelse ($appointments as $a)
-                <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-3 text-sm last:border-0"><div><p class="font-medium">{{ $a->starts_at->format('d M Y, h:i A') }}</p><p class="hint">{{ $a->type->label() }}{{ $a->treatment ? ' · '.$a->treatment->name : '' }}</p></div>
+                <div class="mt-3 flex items-start justify-between gap-3 text-sm"><div><p class="font-medium">{{ $a->starts_at->format('d M Y, h:i A') }}</p><p class="hint">{{ $a->treatment?->name ?? $a->type->label() }}</p></div>
                     <div class="flex items-center gap-2"><x-badge :status="$a->status"/>@can('appointments.manage')<a class="link" href="{{ route('appointments.show', $a) }}">Open</a>@endcan</div></div>
-            @empty <x-empty>No appointments.</x-empty> @endforelse
-        </section>
-        <section class="card"><div class="card-head"><h2>Follow-ups</h2>@can('followups.manage')<button type="button" class="btn btn-secondary btn-sm" data-open="follow-up">Add follow-up</button>@endcan</div>
-            @forelse ($followUps as $f)
-                <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-3 text-sm last:border-0"><div><p class="font-medium">{{ $f->due_date->format('d M Y') }}</p><p class="hint">{{ $f->reason }}</p></div><x-badge :status="$f->status"/></div>
-            @empty <x-empty>No follow-ups.</x-empty> @endforelse
-        </section>
-      </div>
+            @empty <p class="mt-2 text-sm text-slate-500">No appointments.</p> @endforelse</div>
+        @if ($followUps->isNotEmpty())<div class="mt-5 border-t border-slate-200 pt-4"><h3>Follow-ups</h3>
+            @foreach ($followUps as $f)<div class="mt-3 flex items-start justify-between gap-3 text-sm"><div><p class="font-medium">{{ $f->due_date->format('d M Y') }}</p><p class="hint">{{ $f->reason }}</p></div><x-badge :status="$f->status"/></div>@endforeach</div>@endif
+        @can('patients.delete')<div class="mt-5 border-t border-slate-200 pt-4"><h3>Danger zone</h3><button type="button" class="btn mt-3 w-full bg-[#c5281e] text-[#fff] hover:bg-[#a82118]" data-open="delete-patient">Delete this patient</button></div>@endcan
+      </section>
       <div class="space-y-5">
-        <section class="card"><div class="card-head"><h2>Visit history</h2><p class="hint">{{ $visits->count() }} {{ Str::plural('visit', $visits->count()) }}</p></div>
+        <section class="card"><div class="card-head"><h2>Visit & treatment history</h2><x-badge tone="gray">{{ $visits->count() }} {{ Str::plural('visit', $visits->count()) }}</x-badge></div>
             @forelse ($visits as $v)
                 @php($c = $consultations->firstWhere('visit_id', $v->id))
-                <details class="border-b border-slate-100 last:border-0" @if ($loop->first) open @endif>
-                    <summary class="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3.5 text-sm hover:bg-slate-50"><span class="code font-semibold">{{ $v->visit_date->format('d M Y') }}</span><span class="flex-1">{{ $c?->diagnoses->pluck('name')->unique()->implode(', ') ?: ($v->complaint ?: $v->type->label()) }}</span><x-badge :status="$v->type"/><x-badge :status="$v->status"/></summary>
-                    <div class="space-y-3 px-5 pb-5 text-sm">
-                        <dl class="grid gap-x-4 gap-y-1.5 sm:grid-cols-[8rem_1fr] [&_dt]:text-slate-500">
-                            <dt>Complaint</dt><dd class="whitespace-pre-line">{{ $c?->complaint ?: ($v->complaint ?: '–') }}</dd>
-                            @if ($v->vitals)<dt>Vital signs</dt><dd>{{ $v->vitals->summary() }}</dd>@endif
+                @php($bills = $v->invoices->where('status', '!=', \App\Enums\InvoiceStatus::Cancelled))
+                @php($approved = $c?->prescriptions->where('status', \App\Enums\PrescriptionStatus::Approved) ?? collect())
+                <details class="border-b border-slate-200 last:border-0" @if ($loop->index < 3) open @endif>
+                    <summary class="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3.5 text-sm hover:bg-slate-50"><span class="code font-semibold">{{ $v->visit_date->format('d M Y') }}</span><span class="flex-1 font-semibold text-slate-900">{{ $c?->diagnoses->pluck('name')->unique()->implode(', ') ?: ($v->complaint ?: $v->type->label()) }}</span><x-badge :status="$v->status"/>@foreach ($bills as $i)<x-badge tone="gray">{{ $i->invoice_number }}</x-badge>@endforeach</summary>
+                    <div class="px-5 pb-5 text-sm">
+                        <dl class="facts gap-y-2! sm:grid-cols-[7.5rem_1fr]!">
+                            <dt>Time</dt><dd>{{ $v->created_at->format('h:i A') }} · {{ $v->type->label() }}</dd>
+                            @if ($complaint = $c?->complaint ?: $v->complaint)<dt>Complaint</dt><dd class="whitespace-pre-line">{{ $complaint }}</dd>@endif
                             @if ($c)
-                                <dt>Findings</dt><dd class="whitespace-pre-line">{{ $c->findings ?: '–' }}</dd>
+                                @if ($c->findings)<dt>Findings</dt><dd class="whitespace-pre-line">{{ $c->findings }}</dd>@endif
                                 <dt>Diagnosis</dt><dd>{{ $c->diagnoses->map(fn ($d) => $d->name.($d->tooth_number ? " ({$d->tooth_number})" : ''))->implode(', ') ?: '–' }}</dd>
                                 <dt>Treatment</dt><dd>@forelse ($c->treatments as $t)<span class="block">{{ $t->name }}{{ $t->teethLabel() ? ' (tooth '.$t->teethLabel().')' : '' }} <x-badge :status="$t->status"/></span>@empty – @endforelse</dd>
                                 @if ($c->treatment_plan)<dt>Plan</dt><dd class="whitespace-pre-line">{{ $c->treatment_plan }}</dd>@endif
-                                @foreach ($c->prescriptions->where('status', \App\Enums\PrescriptionStatus::Approved) as $p)<dt>Medicines</dt><dd>{{ $p->items->map(fn ($i) => trim("{$i->name} {$i->strength}").': '.implode(', ', array_filter([$i->dosage, $i->frequency, $i->duration])))->implode('; ') ?: 'None' }}</dd>@if ($p->clinical_advice || $p->special_instructions)<dt>Instructions</dt><dd class="whitespace-pre-line">{{ trim($p->clinical_advice."\n".$p->special_instructions) }}</dd>@endif @endforeach
-                                @if ($c->followUp)<dt>Follow-up</dt><dd>{{ $c->followUp->appointment ? 'Booked for '.$c->followUp->appointment->starts_at->format('d M Y, h:i A') : 'Due '.$c->followUp->due_date->format('d M Y') }}</dd>@endif
+                                <dt>Prescription</dt><dd>@forelse ($approved->flatMap->items as $item)<span class="block">{{ trim("{$item->name} {$item->strength}") }}: {{ implode(', ', array_filter([$item->dosage, $item->frequency, $item->duration])) }}</span>@empty – @endforelse</dd>
+                                @foreach ($approved as $p)@if ($p->clinical_advice || $p->special_instructions)<dt>Instructions</dt><dd class="whitespace-pre-line">{{ trim($p->clinical_advice."\n".$p->special_instructions) }}</dd>@endif @endforeach
                             @endif
-                            @foreach ($v->invoices->where('status', '!=', \App\Enums\InvoiceStatus::Cancelled) as $i)
-                                <dt>Bill <a class="link code" href="{{ route('invoices.show', $i) }}">{{ $i->invoice_number }}</a></dt>
-                                <dd>{{ $i->items->map(fn ($item) => $item->description.' '.\App\Support\Money::format($item->amount))->implode(', ') }}<span class="block">Total @money($i->total), paid @money($i->amount_paid) @if ((float) $i->balance() > 0)<x-badge tone="amber">Due @money($i->balance())</x-badge>@else<x-badge tone="green">Paid</x-badge>@endif</span></dd>
+                            <dt>Vitals</dt><dd>{{ $v->vitals?->summary() ?: '–' }}</dd>
+                            @foreach ($bills as $i)
+                                <dt>Items</dt><dd>{{ $i->items->map(fn ($item) => $item->description.' ('.\App\Support\Money::format($item->amount).')')->implode(', ') }}</dd>
+                                <dt>Bill</dt><dd><a class="link" href="{{ route('invoices.show', $i) }}">@money($i->total)</a> · paid @money($i->amount_paid) @if ((float) $i->balance() > 0)<x-badge tone="amber">Due @money($i->balance())</x-badge>@endif</dd>
                             @endforeach
+                            @if ($c?->followUp)<dt>Follow-up</dt><dd>{{ $c->followUp->appointment ? 'Booked for '.$c->followUp->appointment->starts_at->format('d M Y, h:i A') : 'Due '.$c->followUp->due_date->format('d M Y') }}</dd>@endif
                         </dl>
-                        <div class="flex flex-wrap gap-2">
-                            @if ($c)<a class="btn btn-secondary btn-sm" href="{{ route('consultations.show', $c) }}">{{ $c->isDraft() ? 'Resume visit' : 'Open consultation' }}</a>@foreach ($c->prescriptions->where('status', \App\Enums\PrescriptionStatus::Approved) as $p)<a class="btn btn-secondary btn-sm" target="_blank" href="{{ route('prescriptions.pdf', $p) }}">Prescription PDF</a>@endforeach @endif
-                            @foreach ($v->invoices->where('status', '!=', \App\Enums\InvoiceStatus::Cancelled) as $i)@if ((float) $i->balance() > 0)@can('billing.manage')<button type="button" class="btn btn-primary btn-sm" data-open="pay-{{ $i->id }}">Record payment</button>@endcan @endif<a class="btn btn-secondary btn-sm" target="_blank" href="{{ route('invoices.pdf', $i) }}">Bill PDF</a>@endforeach
+                        <div class="mt-3 flex flex-wrap gap-2">
+                            @foreach ($approved as $p)<a class="btn btn-secondary btn-sm" target="_blank" href="{{ route('prescriptions.pdf', $p) }}">Preview Rx</a><a class="btn btn-secondary btn-sm" href="{{ route('prescriptions.pdf', [$p, 'download' => 1]) }}">Download Rx</a>@endforeach
+                            @foreach ($bills as $i)<a class="btn btn-secondary btn-sm" target="_blank" href="{{ route('invoices.pdf', $i) }}">Open bill PDF</a>@if ((float) $i->balance() > 0)@can('billing.manage')<button type="button" class="btn btn-primary btn-sm" data-open="pay-{{ $i->id }}">Record payment</button>@endcan @endif @endforeach
+                            @if ($c && $user->can('clinical.manage'))<a class="btn btn-secondary btn-sm" href="{{ route('consultations.show', $c) }}">{{ $c->isDraft() ? 'Resume visit' : 'Open consultation' }}</a>@endif
                         </div>
                     </div>
                 </details>
             @empty <x-empty>No visits yet.</x-empty> @endforelse</section>
-        @can('prescriptions.print')
+        @if (! $clinical && $user->can('prescriptions.print'))
             <section class="card"><div class="card-head"><h2>Prescriptions</h2></div>
                 @forelse ($prescriptions as $p)
-                    <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-3 text-sm last:border-0"><div><p class="font-medium">{{ $p->prescription_number }} @if ($p->status->value === 'superseded')<x-badge :status="$p->status"/>@endif</p><p class="hint">{{ $p->approved_at->format('d M Y') }}{{ $clinical ? ' · '.$p->items->pluck('name')->implode(', ') : '' }}</p></div>
-                        <div class="flex gap-2"><a class="btn btn-secondary btn-sm" target="_blank" href="{{ route('prescriptions.pdf', $p) }}">Print</a><a class="btn btn-secondary btn-sm" href="{{ route('prescriptions.pdf', [$p, 'download' => 1]) }}">Download</a></div></div>
+                    <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-3 text-sm last:border-0"><div><p class="font-medium">{{ $p->prescription_number }} @if ($p->status->value === 'superseded')<x-badge :status="$p->status"/>@endif</p><p class="hint">{{ $p->approved_at->format('d M Y') }}</p></div>
+                        <div class="flex gap-2"><a class="btn btn-secondary btn-sm" target="_blank" href="{{ route('prescriptions.pdf', $p) }}">Preview Rx</a><a class="btn btn-secondary btn-sm" href="{{ route('prescriptions.pdf', [$p, 'download' => 1]) }}">Download Rx</a></div></div>
                 @empty <x-empty>No prescriptions.</x-empty> @endforelse
             </section>
-        @endcan
+        @endif
       </div>
     </div>
 
@@ -165,13 +169,18 @@
         <section class="card"><div class="card-head"><h2>Privacy</h2></div><div class="space-y-4 p-5 text-sm">
             @can('clinical.view')<div><p class="mb-2">Give the patient a copy of everything recorded about them.</p><a class="btn btn-secondary" href="{{ route('patients.export', $patient) }}">Download record (PDF)</a></div>@endcan
             @can('patients.archive')<form method="post" action="{{ route('patients.archive', $patient) }}" data-confirm="{{ $patient->archived_at ? 'Restore this profile?' : 'Archive this profile? It will no longer appear in searches, but its records are kept.' }}">@csrf<p class="mb-2">Archiving hides the profile from everyday use without deleting clinical records.</p><button class="btn btn-secondary">{{ $patient->archived_at ? 'Restore profile' : 'Archive profile' }}</button></form>@endcan
-            @can('patients.delete')<div class="border-t border-slate-100 pt-4"><p class="mb-2 font-medium text-red-700">Delete this patient</p>
-                @if ($deletable)<form method="post" action="{{ route('patients.destroy', $patient) }}" class="space-y-3" data-confirm="Permanently delete {{ $patient->name }}? This cannot be undone.">@csrf @method('delete')<p>Only for a profile registered by mistake. This cannot be undone.</p><x-field name="confirm_code" label="Type {{ $patient->patient_code }} to confirm" autocomplete="off" required/><button class="btn btn-danger">Delete permanently</button></form>
-                @else<p class="hint">Not available, because visits, appointments or bills are recorded. Archive the profile instead.</p>@endif</div>@endcan
             <p class="hint">Every time this profile is opened, changed or exported is recorded in the audit log.</p></div></section>
     </div>
 
     @can('billing.manage')@foreach ($visits->flatMap->invoices->filter(fn ($i) => $i->status !== \App\Enums\InvoiceStatus::Cancelled && (float) $i->balance() > 0) as $i)<x-pay-modal :invoice="$i"/>@endforeach @endcan
+    @can('patients.delete')
+    <x-modal id="delete-patient" title="Delete {{ $patient->name }}">
+        @if ($deletable)<form method="post" action="{{ route('patients.destroy', $patient) }}" class="space-y-4" data-confirm="Permanently delete {{ $patient->name }}? This cannot be undone.">@csrf @method('delete')<p class="text-sm">Only for a profile registered by mistake. This cannot be undone.</p><x-field name="confirm_code" label="Type {{ $patient->patient_code }} to confirm" autocomplete="off" required/><div class="flex justify-end gap-2"><button type="button" class="btn btn-secondary" data-close>Cancel</button><button class="btn btn-danger">Delete permanently</button></div></form>
+        @else<p class="text-sm">This patient cannot be deleted, because visits, appointments or bills are recorded and must be kept. {{ $patient->archived_at ? 'The profile is already archived.' : 'You can archive the profile instead. It disappears from everyday lists and its records stay safe.' }}</p>
+            <div class="mt-4 flex justify-end gap-2"><button type="button" class="btn btn-secondary" data-close>Cancel</button>@if (! $patient->archived_at && $user->can('patients.archive'))<form method="post" action="{{ route('patients.archive', $patient) }}">@csrf<button class="btn btn-primary">Archive profile</button></form>@endif</div>@endif
+    </x-modal>
+    @endcan
+    @can('appointments.manage')@include('appointments.quick-book')@endcan
     @can('appointments.manage')
     <x-modal id="check-in" title="Check in {{ $patient->name }}">
         <form method="post" action="{{ route('visits.store', $patient) }}" class="space-y-4">@csrf

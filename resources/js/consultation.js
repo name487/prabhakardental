@@ -5,10 +5,10 @@ export default (cfg, api, prescriptionEditor) => {
 
     const component = {
         cfg, state: cfg.state,
-        tab: ['chart', 'treatment', 'prescription', 'finish', 'followup', 'history'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'chart',
+        tab: ['chart', 'prescription', 'finish', 'followup', 'history'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'chart',
         selected: [], showPrimary: cfg.showPrimary, surfaces: [],
-        diagnosisTerm: '', treatmentTerm: '', customDiagnosis: '',
-        treatmentStatus: 'planned', treatmentDate: cfg.today,
+        diagnosisTerm: '', treatmentTerm: '', fullChart: false, treatmentStatus: 'completed',
+        picking: false, pick: { medicine: null, dosage: '', frequency: '', duration: '', food_timing: '' },
         details: { ...cfg.state.details }, advice: '', special: '', acknowledged: false,
         busy: 0, error: '', saveState: 'saved', reviewed: false, session: null, showClosed: false,
         queue: Promise.resolve(), timers: {}, pending: {},
@@ -26,7 +26,8 @@ export default (cfg, api, prescriptionEditor) => {
             this.special = rx?.special_instructions ?? '';
             this.acknowledged = rx?.allergy_acknowledged ?? false;
         },
-        get step() { return { chart: 3, treatment: 3, prescription: 4, finish: 5, followup: 6 }[this.tab] ?? 0; },
+        get step() { return { chart: 3, prescription: 4, finish: 5, followup: 6 }[this.tab] ?? 0; },
+        go(tab) { this.tab = tab; window.scrollTo({ top: 0 }); },
         /** What the paper shows: the draft while editing, the approved prescription afterwards. */
         get printed() { return this.state.draft ? this.items : (this.state.prescriptions[0]?.items ?? []); },
         get canPrescribe() { return this.state.draft || this.state.prescription !== null; },
@@ -118,16 +119,28 @@ export default (cfg, api, prescriptionEditor) => {
             if (this.diagnosisOn(diagnosis)) { for (const row of this.diagnosisRows(diagnosis)) await this.send('DELETE', `diagnoses/${row.id}`); }
             else await this.send('POST', 'diagnoses', { diagnosis_ids: [diagnosis.id], teeth: this.selected });
         },
+        get newDiagnosis() {
+            const term = this.diagnosisTerm.trim().toLowerCase();
+            return term !== '' && !cfg.diagnoses.some((d) => d.name.toLowerCase() === term);
+        },
+        /** Enter picks the diagnosis with that name, or adds a new one to the library. */
         async addCustomDiagnosis() {
-            if (!this.customDiagnosis.trim()) return;
-            const data = await this.send('POST', 'diagnoses/custom', { name: this.customDiagnosis, teeth: this.selected });
+            const name = this.diagnosisTerm.trim();
+            if (!name || this.busy) return;
+            const listed = cfg.diagnoses.find((d) => d.name.toLowerCase() === name.toLowerCase());
+            if (listed) { if (!this.diagnosisOn(listed)) await this.toggleDiagnosis(listed); this.diagnosisTerm = ''; return; }
+            const data = await this.send('POST', 'diagnoses/custom', { name, teeth: this.selected });
             if (!data) return;
             if (!cfg.diagnoses.some((d) => d.id === data.diagnosis.id)) this.cfg.diagnoses.push(data.diagnosis);
-            this.customDiagnosis = '';
+            this.diagnosisTerm = '';
         },
 
         /* Treatments */
-        addTreatment(treatment) { return this.send('POST', 'treatments', { treatment_ids: [treatment.id], teeth: this.selected, status: this.treatmentStatus, treatment_date: this.treatmentDate || null }); },
+        addTreatment(treatment) {
+            // Work that takes several sittings is not finished on the first day.
+            const status = this.treatmentStatus === 'completed' && treatment.default_sessions > 1 ? 'in_progress' : this.treatmentStatus;
+            return this.send('POST', 'treatments', { treatment_ids: [treatment.id], teeth: this.selected, status, treatment_date: cfg.today });
+        },
         patchTreatment(treatment, changes) { return this.send('PATCH', `treatments/${treatment.id}`, changes); },
         get visibleTreatments() { return this.state.treatments.filter((t) => t.current || this.showClosed || !['completed', 'cancelled'].includes(t.status)); },
         openSession(treatment) { this.session = { treatment, performed_on: cfg.today, notes: '', next_session_date: '' }; this.$refs.session.showModal(); },
@@ -139,6 +152,29 @@ export default (cfg, api, prescriptionEditor) => {
         get openTotal() { return this.state.treatments.filter((t) => !['cancelled', 'recommended'].includes(t.status) && !t.billed).reduce((sum, t) => sum + Math.round(parseFloat(t.charges) * 100), 0) / 100; },
 
         /* Prescription */
+        /** What Enter picks: a name that starts with the typed text comes before one that only contains it. */
+        get firstMedicine() {
+            const term = this.medicineTerm.trim().toLowerCase();
+            const matches = term ? this.medicineGroups.flatMap(([, list]) => list) : [];
+            return matches.find((m) => m.label.toLowerCase().startsWith(term)) ?? matches[0] ?? null;
+        },
+        get otherAdvice() { return (this.advice || '').split('\n').filter((line) => line && !(cfg.options.advice ?? []).includes(line)); },
+        /** Choosing a medicine fills in its usual dose, ready to adjust before adding. */
+        choosePick(medicine) {
+            this.pick = { medicine, dosage: medicine.dosage ?? '', frequency: medicine.frequency ?? '', duration: medicine.duration ?? '', food_timing: medicine.food_timing ?? '' };
+            this.medicineTerm = medicine.label;
+            this.picking = false;
+        },
+        addPick() {
+            const { medicine, ...choice } = this.pick;
+            if (!medicine) return;
+            const existing = this.items.find((item) => item.medicine_id === medicine.id);
+            if (existing) Object.assign(existing, choice); else this.addMedicine(medicine, choice);
+            this.pick = { medicine: null, dosage: '', frequency: '', duration: '', food_timing: '' };
+            this.medicineTerm = '';
+            this.error = '';
+            this.changed();
+        },
         applyTemplate(event) {
             const template = cfg.templates.find((t) => t.id === Number(event.target.value));
             event.target.value = '';
@@ -153,7 +189,15 @@ export default (cfg, api, prescriptionEditor) => {
 
         /* Finish */
         followUp(days) { this.details.follow_up_date = days === null ? '' : addDays(cfg.today, days); this.saveDetails(); },
+        /** A medicine typed in but never added would otherwise be missing from the prescription without anyone noticing. */
+        medicineLeftOut() {
+            if (!this.pick.medicine) return false;
+            this.error = `${this.pick.medicine.label} has not been added. Press "Add to prescription", or clear the medicine box.`;
+            this.go('prescription');
+            return true;
+        },
         async complete() {
+            if (this.medicineLeftOut()) return;
             if (!(await this.flush())) return;
             // Reloading brings in the follow-up and billing choices that exist only once the visit is saved.
             if (await this.send('POST', 'complete', { reviewed: this.reviewed })) { this.saveState = 'saved'; window.location.reload(); }

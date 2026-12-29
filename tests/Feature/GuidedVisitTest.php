@@ -27,7 +27,7 @@ class GuidedVisitTest extends ClinicTestCase
         $billing = "/patients/{$patient->id}/invoices/create?visit={$visit->id}";
         $this->assertSame($visit->id, $patient->latestVitals->visit_id);
         $this->assertStringContainsString('Sugar 110 mg/dL', $patient->latestVitals->summary());
-        $this->get($billing)->assertOk()->assertSee('Rash in 2019')->assertSee('Cold, Sweet')->assertSee('Skip to consultation');
+        $this->get($billing)->assertOk()->assertSee('Rash in 2019')->assertSee('Sensitive: Cold')->assertSee('Sensitive: Sweet')->assertSee('Skip to consultation');
 
         $filling = $this->treatment('Dental Filling', '800');
         $this->post("/patients/{$patient->id}/invoices", [
@@ -121,5 +121,36 @@ class GuidedVisitTest extends ClinicTestCase
             $this->get("/appointments?view={$view}&date=2026-06-03")->assertOk()->assertSee($patient->name)->assertSee('Busiest day');
             $this->get("/appointments?view={$view}&date=2026-06-03&show=follow_up")->assertOk()->assertDontSee($patient->name);
         }
+    }
+
+    public function test_paying_first_leads_the_doctor_straight_into_the_consultation(): void
+    {
+        $visit = Visit::query()->findOrFail($this->startVisit(Patient::factory()->create()));
+        $bill = ['visit_id' => $visit->id, 'guided' => 1, 'start' => 1, 'consultation_charge' => 300, 'amount_paid' => 300, 'method' => 'cash'];
+        $url = "/patients/{$visit->patient_id}/invoices";
+        $this->actingAs($this->reception)->post($url, $bill)->assertRedirect("{$url}/create?visit={$visit->id}");
+        $this->assertNull($visit->refresh()->consultation, 'Only the doctor starts a consultation.');
+
+        $second = Visit::query()->findOrFail($this->startVisit(Patient::factory()->create()));
+        $this->actingAs($this->doctor)->post("/patients/{$second->patient_id}/invoices", [...$bill, 'visit_id' => $second->id])
+            ->assertSessionHasNoErrors()->assertRedirect("/consultations/{$second->refresh()->consultation->id}");
+        $this->assertSame('300.00', $second->invoices()->sole()->amount_paid);
+    }
+
+    public function test_patient_file_books_an_appointment_and_stays_open(): void
+    {
+        $patient = Patient::factory()->create();
+        $this->actingAs($this->reception)->get("/patients/{$patient->id}")->assertOk()->assertSee('Visit & treatment history', false)->assertDontSee('Danger zone');
+        $this->post('/appointments', ['patient_id' => $patient->id, 'back' => 'patient', 'date' => '2026-06-09', 'time' => '11:00', 'duration' => 30, 'type' => 'new'])
+            ->assertSessionHasNoErrors()->assertRedirect("/patients/{$patient->id}");
+        $this->assertSame(1, $patient->appointments()->count());
+        $this->actingAs($this->admin)->get("/patients/{$patient->id}")->assertOk()->assertSee('Danger zone')->assertSee('cannot be deleted')->assertDontSee('Book appointment');
+    }
+
+    private function startVisit(Patient $patient): int
+    {
+        $this->actingAs($this->reception)->post("/patients/{$patient->id}/visits/begin", ['type' => 'new'])->assertSessionHasNoErrors();
+
+        return $patient->visits()->sole()->id;
     }
 }

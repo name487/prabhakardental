@@ -185,6 +185,16 @@
     .form-part h3 { @apply font-display font-bold text-slate-900; }
     form > .form-part:first-of-type { @apply mt-0 border-t-0 pt-0; }
     form.card > .form-part:first-of-type { @apply mt-5 border-t pt-4; }
+    .chip-sm { @apply min-h-7 px-2.5 py-0.5 text-xs; }
+    .option-list { @apply mt-2 max-h-60 overflow-y-auto rounded-lg border border-slate-200 p-2; }
+    .option { @apply flex min-h-9 w-full items-center justify-between gap-3 rounded-md px-2 py-1.5 text-left text-sm hover:bg-slate-100 disabled:opacity-60; }
+    .option-on { @apply bg-brand-100 font-medium text-brand-800; }
+    .tooth-tile { @apply relative inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 font-mono text-xs font-semibold text-slate-600 hover:border-brand-500; }
+    .tooth-tile-on { @apply border-brand-600 bg-brand-100 text-brand-800; }
+    .facts { @apply grid grid-cols-[5.25rem_1fr] gap-x-3 gap-y-1.5 text-sm; }
+    .facts dt { @apply text-slate-500; }
+    .bill-lines td { @apply align-top; }
+    .bill-lines td:first-child, .bill-lines th:first-child { @apply pl-5; }
     .pick { @apply flex items-center gap-3 rounded-[9px] border border-slate-200 bg-white px-3 py-2.5 text-sm hover:border-brand-600 hover:bg-brand-50; }
     .pick-on { @apply border-brand-600 bg-brand-100; }
     .load { @apply h-1 overflow-hidden rounded-full bg-slate-100; }

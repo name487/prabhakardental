@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\VisitStatus;
 use App\Enums\VisitType;
 use App\Http\Requests\VitalSignRequest;
 use App\Models\Appointment;
@@ -30,11 +31,8 @@ class VisitController extends Controller
         }
 
         return view('visits.create', [
-            'patient' => $patient,
-            'recent' => $patient ? collect() : Patient::query()->search($request->string('q'))->whereNull('archived_at')->latest('id')->limit(20)->get(),
-            'visit' => $patient ? $this->visits->activeToday($patient) : null,
-            'booking' => $patient ? $this->visits->bookedToday($patient) : null,
-            'complaints' => LookupOption::query()->active()->where('group', 'complaint')->orderBy('sort_order')->pluck('value'),
+            ...($patient ? $this->panel($patient) : ['patient' => null]),
+            'recent' => Patient::query()->search($request->string('q'))->whereNull('archived_at')->latest('id')->limit(20)->get(),
         ]);
     }
 
@@ -43,7 +41,17 @@ class VisitController extends Controller
     {
         AuditLog::record('viewed', 'Patient summary', $patient, $patient->id);
 
-        return view('visits.preview', ['patient' => $patient->load(['latestHistory.conditions', 'latestVitals'])]);
+        return view('visits.preview', $this->panel($patient->load(['latestHistory.conditions', 'latestVitals'])));
+    }
+
+    /** @return array<string, mixed> */
+    private function panel(Patient $patient): array
+    {
+        return [
+            'patient' => $patient, 'visit' => $this->visits->activeToday($patient), 'booking' => $this->visits->bookedToday($patient),
+            'returning' => $patient->visits()->where('status', VisitStatus::Completed)->exists(),
+            'complaints' => LookupOption::query()->active()->where('group', 'complaint')->orderBy('sort_order')->pluck('value'),
+        ];
     }
 
     public function begin(Request $request, Patient $patient, PatientService $patients): RedirectResponse

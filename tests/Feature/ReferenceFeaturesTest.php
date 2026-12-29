@@ -118,7 +118,7 @@ class ReferenceFeaturesTest extends ClinicTestCase
         Patient::factory()->create(['name' => 'Preview Archived', 'archived_at' => now()]);
         $this->actingAs($this->reception)->get('/visits/new')->assertOk()->assertSee('Preview Person')->assertSee('Someone Else')->assertDontSee('Preview Archived');
         $this->get('/visits/new?q=preview')->assertOk()->assertSee('Preview Person')->assertDontSee('Someone Else');
-        $this->get("/patients/{$patient->id}/summary")->assertOk()->assertSee($patient->patient_code)->assertSee('Continue with');
+        $this->get("/patients/{$patient->id}/summary")->assertOk()->assertSee($patient->patient_code)->assertSee('Today&#039;s vitals', false)->assertSee('Continue to billing');
         $this->assertTrue(AuditLog::query()->where('action', 'viewed')->where('patient_id', $patient->id)->exists());
         $this->actingAs($this->admin)->get("/patients/{$patient->id}/summary")->assertForbidden();
     }
