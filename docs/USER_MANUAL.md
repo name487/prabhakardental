@@ -62,6 +62,7 @@ Users, Clinic settings, Audit log and Backups are in the menu under your initial
 
 | Screen | Use |
 |---|---|
+| **Patients** | Register a patient and correct their details. Booking, visits and billing need the reception or doctor account. |
 | **Reports** | Charts, and ten detailed reports. Choose dates, then export to Excel or PDF. |
 | **Catalog** | Treatment prices, and all the lists above. A new price does not alter existing treatments or invoices. |
 | **Users** | Add people, reset passwords, switch off leavers. A new person must choose their own password at first sign-in. |

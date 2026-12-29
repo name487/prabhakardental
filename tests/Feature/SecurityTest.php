@@ -71,7 +71,7 @@ class SecurityTest extends ClinicTestCase
             'reception dashboard' => ['get', '/reception', ['reception']],
             'doctor dashboard' => ['get', '/doctor', ['doctor']],
             'patients' => ['get', '/patients', ['reception', 'doctor', 'admin']],
-            'register patient' => ['get', '/patients/create', ['reception', 'doctor']],
+            'register patient' => ['get', '/patients/create', ['reception', 'doctor', 'admin']],
             'calendar' => ['get', '/appointments', ['reception', 'doctor']],
             'invoices' => ['get', '/invoices', ['reception', 'doctor', 'admin']],
             'diagnosis library' => ['get', '/libraries/diagnoses', ['doctor', 'admin']],

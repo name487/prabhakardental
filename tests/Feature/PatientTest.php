@@ -122,4 +122,16 @@ class PatientTest extends ClinicTestCase
         $this->post('/patients', $this->patientForm())->assertSessionHasNoErrors();
         $this->assertStringContainsString('Privacy Desk', Patient::query()->firstOrFail()->consents()->firstOrFail()->notice_text);
     }
+
+    public function test_administrator_can_register_and_correct_a_patient_but_not_start_a_visit(): void
+    {
+        $this->actingAs($this->admin)->get('/patients')->assertOk()->assertSee('Register new patient');
+        $this->get('/patients/create?visit=1')->assertOk()->assertSee('Register patient')->assertDontSee('Register and continue');
+        $this->post('/patients', $this->patientForm(['visit_type' => 'new']))->assertSessionHasNoErrors();
+        $patient = Patient::query()->sole();
+        $this->assertSame(0, $patient->visits()->count());
+        $this->get("/patients/{$patient->id}")->assertOk()->assertSee('Edit details');
+        $this->get("/patients/{$patient->id}/edit")->assertOk();
+        $this->get('/visits/new')->assertForbidden();
+    }
 }

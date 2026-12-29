@@ -69,7 +69,7 @@ class PatientController extends Controller
 
     public function create(Request $request): View
     {
-        return view('patients.form', ['patient' => null, 'forVisit' => $request->boolean('visit') || old('visit_type') !== null,
+        return view('patients.form', ['patient' => null, 'forVisit' => $request->user()->can('appointments.manage') && ($request->boolean('visit') || old('visit_type') !== null),
             'complaints' => LookupOption::query()->active()->where('group', 'complaint')->orderBy('sort_order')->pluck('value'),
             'conditions' => MedicalCondition::query()->active()->orderBy('sort_order')->get()]);
     }
@@ -101,7 +101,7 @@ class PatientController extends Controller
                 }
             }
 
-            if ($request->filled('visit_type')) {
+            if ($request->filled('visit_type') && $request->user()->can('appointments.manage')) {
                 $visit = $visits->checkIn($patient, $request->user(), VisitType::from($data['visit_type']), $data['complaint'] ?? null);
             }
             $this->patients->recordVitals($patient, $data, $request->user(), $visit);
