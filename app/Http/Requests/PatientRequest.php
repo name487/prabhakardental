@@ -18,7 +18,7 @@ class PatientRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $this->merge([
-            'mobile' => Mobile::normalise($this->input('mobile')),
+            'mobile' => Mobile::normalise($this->input('mobile')) ?: null,
             'name' => trim(preg_replace('/\s+/', ' ', (string) $this->input('name'))),
         ]);
     }
@@ -28,7 +28,7 @@ class PatientRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'max:120'],
-            'mobile' => ['required', Mobile::RULE],
+            'mobile' => ['nullable', Mobile::RULE],
             'date_of_birth' => ['nullable', 'required_without:age', 'date', 'before_or_equal:today', 'after:1900-01-01'],
             'age' => ['nullable', 'required_without:date_of_birth', 'integer', 'between:0,120'],
             'gender' => ['required', Rule::enum(Gender::class)],
@@ -59,7 +59,7 @@ class PatientRequest extends FormRequest
     public static function historyRules(): array
     {
         return array_fill_keys([
-            'other_conditions', 'other_allergies', 'allergy_notes', 'sensitivities', 'current_medicines', 'previous_medical_history', 'previous_dental_history', 'notes',
+            'other_conditions', 'other_allergies', 'allergy_notes', 'sensitivities', 'sensitivity_notes', 'current_medicines', 'previous_medical_history', 'previous_dental_history', 'notes',
         ], ['nullable', 'string', 'max:2000']);
     }
 

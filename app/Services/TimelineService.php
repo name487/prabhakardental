@@ -30,6 +30,7 @@ class TimelineService
                 'Allergies: '.($h->allergyNames()->implode(', ') ?: 'none recorded'),
                 $h->allergy_notes ? 'Reactions: '.$h->allergy_notes : null,
                 $h->sensitivities ? 'Tooth sensitivity: '.$h->sensitivities : null,
+                $h->sensitivity_notes ? 'Sensitivity details: '.$h->sensitivity_notes : null,
                 $h->current_medicines ? 'Medicines: '.$h->current_medicines : null,
                 'By '.$h->recorder->name,
             ])->filter()->implode(' · '));

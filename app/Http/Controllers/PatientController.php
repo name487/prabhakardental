@@ -51,7 +51,7 @@ class PatientController extends Controller
         return response()->json(mb_strlen($term) < 2 ? [] : Patient::query()->search($term)->whereNull('archived_at')->orderBy('name')->limit(8)->get()
             ->map(fn (Patient $patient) => [
                 'id' => $patient->id, 'name' => $patient->name, 'code' => $patient->patient_code,
-                'mobile' => $patient->mobile, 'age' => $patient->ageGender(), 'url' => route('patients.show', $patient),
+                'mobile' => $patient->phoneLabel(), 'age' => $patient->ageGender(), 'url' => route('patients.show', $patient),
             ]));
     }
 
@@ -62,7 +62,7 @@ class PatientController extends Controller
         return response()->json($this->patients->possibleDuplicates(
             Mobile::normalise($request->input('mobile')) ?: null, $request->input('name'), $birthDate, $request->integer('except') ?: null,
         )->map(fn (Patient $patient) => [
-            'name' => $patient->name, 'code' => $patient->patient_code, 'mobile' => $patient->mobile,
+            'name' => $patient->name, 'code' => $patient->patient_code, 'mobile' => $patient->phoneLabel(),
             'age' => $patient->ageGender(), 'url' => route('patients.show', $patient), 'archived' => (bool) $patient->archived_at,
         ]));
     }
@@ -82,7 +82,7 @@ class PatientController extends Controller
             $matches = $this->patients->possibleDuplicates($data['mobile'], $data['name'], PatientService::birthDate($data));
             if ($matches->isNotEmpty()) {
                 return back()->withInput()->with('duplicates', $matches->map(fn (Patient $p) => [
-                    'id' => $p->id, 'label' => "{$p->name} · {$p->patient_code} · {$p->mobile} · {$p->ageGender()}",
+                    'id' => $p->id, 'label' => "{$p->name} · {$p->patient_code} · {$p->phoneLabel()} · {$p->ageGender()}",
                 ])->all());
             }
         }

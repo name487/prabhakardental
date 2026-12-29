@@ -18,7 +18,7 @@
             <div class="flex flex-wrap gap-1.5 px-5 pt-4"><x-patient-alerts :history="$patient->latestHistory"/></div>
             <dl class="grid grid-cols-[8rem_1fr] gap-x-4 gap-y-2.5 p-5 text-sm [&_dt]:text-slate-500">
                 <dt>Time</dt><dd class="font-semibold tabular-nums">{{ $appointment->starts_at->format('h:i A') }} to {{ $appointment->ends_at->format('h:i A') }}</dd>
-                <dt>Patient</dt><dd><span class="code">{{ $patient->patient_code }}</span> · {{ $patient->ageGender() }} · <a class="link" href="tel:{{ $patient->mobile }}">{{ $patient->mobile }}</a></dd>
+                <dt>Patient</dt><dd><span class="code">{{ $patient->patient_code }}</span> · {{ $patient->ageGender() }} · <x-phone :patient="$patient"/></dd>
                 <dt>Treatment</dt><dd>{{ $appointment->treatment?->name ?? 'Consultation only' }}</dd>
                 <dt>Reason</dt><dd>{{ $appointment->complaint ?: '–' }}</dd>
                 <dt>Notes</dt><dd class="whitespace-pre-line">{{ $appointment->notes ?: '–' }}</dd>

@@ -98,19 +98,26 @@ Alpine.data('appointmentForm', (url, { date, time, duration, except }) => ({
     label(value) { const [h, m] = value.split(':').map(Number); return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; },
 }));
 
-/* Free-text tags, kept in a hidden field as one comma-separated value. */
-Alpine.data('tagInput', (value) => ({
-    tags: [], text: '',
-    init() { this.text = value; this.add(); this.$watch('tags', () => this.sync()); },
-    sync() { this.$refs.value.value = this.tags.join(', '); },
-    add() {
-        const known = new Set(this.tags.map((tag) => tag.toLowerCase()));
-        const fresh = this.text.split(',').map((tag) => tag.trim()).filter((tag) => tag && !known.has(tag.toLowerCase()) && known.add(tag.toLowerCase()));
-        this.text = '';
-        if (fresh.length) { this.tags = [...this.tags, ...fresh]; this.sync(); }
+/* Tags. Names found in the library are sent by id, so alerts and allergy checks work the same however they were entered. */
+const deniesAny = (tag) => /^none( known)?$/i.test(tag);
+Alpine.data('tagInput', (value, library = [], chosen = []) => ({
+    tags: [...chosen], text: '',
+    init() { this.text = value; this.add(); },
+    known(tag) { return library.find((entry) => entry.name.toLowerCase() === tag.toLowerCase()); },
+    get ids() { return this.tags.map((tag) => this.known(tag)?.id).filter(Boolean); },
+    get other() { return this.tags.filter((tag) => !this.known(tag)).join(', '); },
+    include(tag) {
+        const name = this.known(tag)?.name ?? tag;
+        if (this.tags.some((other) => other.toLowerCase() === name.toLowerCase())) return;
+        // "None" and a real entry cannot both be true.
+        this.tags = deniesAny(name) ? [name] : [...this.tags.filter((other) => !deniesAny(other)), name];
     },
-    remove(tag) { this.tags = this.tags.filter((other) => other !== tag); this.sync(); },
-    toggle(tag) { if (this.tags.includes(tag)) this.remove(tag); else { this.tags = [...this.tags, tag]; this.sync(); } },
+    add() {
+        this.text.split(/[,;\n]/).map((tag) => tag.trim()).filter(Boolean).forEach((tag) => this.include(tag));
+        this.text = '';
+    },
+    remove(tag) { this.tags = this.tags.filter((other) => other !== tag); },
+    toggle(tag) { if (this.tags.includes(tag)) this.remove(tag); else this.include(tag); },
 }));
 
 /* Adds a treatment or medicine to the catalog, then tells the page about it. */
@@ -196,6 +203,9 @@ document.addEventListener('click', (event) => {
     const printer = event.target.closest('[data-print]');
     if (printer) window.print();
 });
+
+/* A field that needs attention inside a closed section would otherwise block saving without a visible reason. */
+document.addEventListener('invalid', (event) => { const section = event.target.closest('details'); if (section) section.open = true; }, true);
 
 /* Confirmation, and protection against double submission. Forms that open a new tab stay usable. */
 document.addEventListener('submit', (event) => {

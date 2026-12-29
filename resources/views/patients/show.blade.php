@@ -7,7 +7,7 @@
                 <span class="avatar avatar-lg" aria-hidden="true">{{ $patient->initials() }}</span>
                 <div><p class="eyebrow">Patient file · <span class="code">{{ $patient->patient_code }}</span></p>
                 <h1>{{ $patient->name }}</h1>
-                <p class="mt-0.5 text-sm text-slate-600">{{ $patient->ageGender() }} · <a class="link" href="tel:{{ $patient->mobile }}">{{ $patient->mobile }}</a>@if ($patient->blood_group) · {{ $patient->blood_group }}@endif · Registered {{ $patient->registered_on->format('d M Y') }}</p></div>
+                <p class="mt-0.5 text-sm text-slate-600">{{ $patient->ageGender() }} · <x-phone :patient="$patient"/>@if ($patient->blood_group) · {{ $patient->blood_group }}@endif · Registered {{ $patient->registered_on->format('d M Y') }}</p></div>
             </div>
             <div class="flex flex-wrap gap-2">
                 @if ($user->can('appointments.manage') && ! $patient->archived_at)
@@ -39,7 +39,7 @@
         <section class="card"><div class="card-head"><h2>Medical profile</h2><button type="button" class="link text-sm" @click="tab = 'vitals'">Update</button></div>
             <div class="flex flex-wrap gap-1.5 px-5 pt-4"><x-patient-alerts :history="$history"/></div>
             <dl class="space-y-3 p-5 text-sm [&_dt]:text-xs [&_dt]:text-slate-500">
-                @foreach (['Reaction notes' => $history?->allergy_notes, 'Tooth sensitivity' => $history ? implode(', ', $history->sensitivityNames()) : null, 'Taking now' => $history?->current_medicines, 'Latest vital signs' => $patient->latestVitals ? $patient->latestVitals->summary().' ('.$patient->latestVitals->created_at->format('d M Y').')' : null] as $label => $value)
+                @foreach (['Reaction notes' => $history?->allergy_notes, 'Tooth sensitivity' => $history ? implode(', ', $history->sensitivityNames()) : null, 'Sensitivity details' => $history?->sensitivity_notes, 'Taking now' => $history?->current_medicines, 'Latest vital signs' => $patient->latestVitals ? $patient->latestVitals->summary().' ('.$patient->latestVitals->created_at->format('d M Y').')' : null] as $label => $value)
                     <div><dt>{{ $label }}</dt><dd class="whitespace-pre-line">{{ $value ?: '–' }}</dd></div>
                 @endforeach
             </dl></section>
@@ -123,7 +123,7 @@
                 @forelse ($histories as $h)
                     <div class="border-b border-slate-100 px-5 py-3 text-sm last:border-0"><p class="font-medium">{{ $h->created_at->format('d M Y, h:i A') }} <span class="font-normal text-slate-500">by {{ $h->recorder->name }}</span></p>
                         <p>Conditions: {{ $h->conditionNames()->implode(', ') ?: 'none recorded' }}. Allergies: {{ $h->allergyNames()->implode(', ') ?: 'none recorded' }}.</p>
-                        @foreach (['allergy_notes' => 'Reactions', 'sensitivities' => 'Sensitivity', 'current_medicines' => 'Medicines', 'previous_medical_history' => 'Medical', 'previous_dental_history' => 'Dental', 'notes' => 'Notes'] as $f => $l)@if ($h->$f)<p class="text-slate-600">{{ $l }}: {{ $h->$f }}</p>@endif @endforeach</div>
+                        @foreach (['allergy_notes' => 'Reactions', 'sensitivities' => 'Sensitivity', 'sensitivity_notes' => 'Sensitivity details', 'current_medicines' => 'Medicines', 'previous_medical_history' => 'Medical', 'previous_dental_history' => 'Dental', 'notes' => 'Notes'] as $f => $l)@if ($h->$f)<p class="text-slate-600">{{ $l }}: {{ $h->$f }}</p>@endif @endforeach</div>
                 @empty <x-empty>Nothing recorded yet.</x-empty> @endforelse</section>
         @endcan
     </div>

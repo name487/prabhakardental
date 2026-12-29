@@ -5,7 +5,7 @@
     <script type="application/json" id="invoice-data">@json($data, JSON_HEX_TAG | JSON_HEX_AMP)</script>
     <x-page-head :eyebrow="$guided ? 'New visit' : 'Billing'" :title="$guided ? 'Payment & billing' : 'New bill'" :back="$guided ? null : route('patients.show', $patient)"/>
     @if ($guided)<x-visit-steps :current="2" :patient="$patient" :visit="$guided"/>@endif
-    @unless ($guided)<p class="-mt-2 mb-5 text-sm text-slate-600"><strong>{{ $patient->name }}</strong> · {{ $patient->patient_code }} · {{ $patient->mobile }}@if ((float) $outstanding > 0) · <span class="font-medium text-red-700">Earlier balance @money($outstanding)</span>@endif</p>@endunless
+    @unless ($guided)<p class="-mt-2 mb-5 text-sm text-slate-600"><strong>{{ $patient->name }}</strong> · {{ $patient->patient_code }} · {{ $patient->phoneLabel() }}@if ((float) $outstanding > 0) · <span class="font-medium text-red-700">Earlier balance @money($outstanding)</span>@endif</p>@endunless
     <div class="{{ $guided ? 'grid items-start gap-5 lg:grid-cols-[19rem_minmax(0,1fr)]' : '' }}">
     @if ($guided)<x-patient-aside :patient="$patient" :visit="$guided"/>@endif
     <div class="min-w-0 space-y-5">

@@ -8,6 +8,7 @@ use App\Models\Patient;
 use App\Models\Setting;
 use App\Support\Mobile;
 use App\Support\Money;
+use Illuminate\Support\Facades\DB;
 use Tests\ClinicTestCase;
 
 class PatientTest extends ClinicTestCase
@@ -35,7 +36,7 @@ class PatientTest extends ClinicTestCase
     public function test_required_fields_consent_and_guardian(): void
     {
         $this->actingAs($this->reception);
-        $this->post('/patients', [])->assertSessionHasErrors(['name', 'mobile', 'age', 'gender', 'registered_on', 'consent_data']);
+        $this->post('/patients', [])->assertSessionHasErrors(['name', 'age', 'gender', 'registered_on', 'consent_data']);
         $this->post('/patients', $this->patientForm(['mobile' => '12345']))->assertSessionHasErrors('mobile');
         $this->post('/patients', $this->patientForm(['age' => 9]))->assertSessionHasErrors('guardian_name');
         $this->post('/patients', $this->patientForm(['age' => 9, 'guardian_name' => 'Parent Test', 'guardian_relation' => 'Mother']))->assertSessionHasNoErrors();
@@ -133,5 +134,47 @@ class PatientTest extends ClinicTestCase
         $this->get("/patients/{$patient->id}")->assertOk()->assertSee('Edit details');
         $this->get("/patients/{$patient->id}/edit")->assertOk();
         $this->get('/visits/new')->assertForbidden();
+    }
+
+    public function test_registration_needs_only_name_age_gender_and_consent(): void
+    {
+        $this->actingAs($this->reception)->post('/patients', $this->patientForm(['mobile' => '']))->assertSessionHasNoErrors();
+        $patient = Patient::query()->sole();
+        $this->assertNull($patient->mobile);
+        $this->get("/patients/{$patient->id}")->assertOk()->assertSee('No mobile');
+        $this->get('/patients')->assertOk()->assertSee('No mobile');
+        $this->getJson('/patients/search?q=asha')->assertOk()->assertJsonPath('0.mobile', 'No mobile');
+
+        $this->post("/patients/{$patient->id}/follow-ups", ['due_date' => today()->addDay()->toDateString(), 'reason' => 'Check'])->assertSessionHasNoErrors();
+        $this->get('/follow-ups?tab=tomorrow')->assertOk()->assertSee('No mobile number is recorded');
+
+        // Two people without a number are not mistaken for each other.
+        $this->post('/patients', $this->patientForm(['mobile' => '', 'name' => 'Someone Else']))->assertSessionHasNoErrors();
+        $this->assertSame(2, Patient::query()->count());
+        $this->post('/patients', $this->patientForm(['mobile' => '123', 'name' => 'Wrong Number']))->assertSessionHasErrors('mobile');
+    }
+
+    public function test_registration_keeps_vitals_sensitivity_and_allergies(): void
+    {
+        $this->actingAs($this->reception)->get('/patients/create')->assertOk()
+            ->assertSeeInOrder(['Full name', 'Gender', 'Mobile number', 'Area / address', 'Conditions diagnosed', 'Medicines currently taking', 'Blood pressure', 'Triggers', 'Location &amp; severity', 'Allergens', 'Reaction notes', 'Register patient'], false);
+        $this->post('/patients', $this->patientForm([
+            'systolic' => '120', 'diastolic' => '80', 'sensitivities' => 'Cold', 'sensitivity_notes' => 'Lower left, mild', 'other_allergies' => 'Iodine',
+        ]))->assertSessionHasNoErrors();
+        $patient = Patient::query()->sole();
+        $this->assertSame('Lower left, mild', $patient->latestHistory->sensitivity_notes);
+        $this->assertStringNotContainsString('Lower left', DB::table('medical_histories')->value('sensitivity_notes'));
+        $this->assertSame('120/80', $patient->latestVitals->bloodPressure());
+        $this->get("/patients/{$patient->id}")->assertOk()->assertSee('Lower left, mild')->assertSee('Allergy: Iodine');
+    }
+
+    public function test_none_known_is_an_answer_and_not_an_allergy(): void
+    {
+        $this->actingAs($this->reception)->post('/patients', $this->patientForm(['other_allergies' => 'None known', 'sensitivities' => 'None']))->assertSessionHasNoErrors();
+        $patient = Patient::query()->sole();
+        $history = $patient->latestHistory;
+        $this->assertCount(0, $history->allergyNames());
+        $this->assertSame([], $history->sensitivityNames());
+        $this->get("/patients/{$patient->id}")->assertOk()->assertSee('No known allergies')->assertDontSee('Allergy: None');
     }
 }

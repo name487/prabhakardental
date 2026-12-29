@@ -59,6 +59,8 @@ class WhatsAppService
 
         if (! $this->isConfigured() || ! $template->provider_template) {
             $log->error = 'WhatsApp API or template name is not configured.';
+        } elseif (! $patient->mobile) {
+            $log->error = 'No mobile number is recorded for this patient.';
         } elseif (! $patient->hasConsent(ConsentPurpose::Whatsapp)) {
             $log->error = 'The patient has not consented to WhatsApp messages.';
         } else {

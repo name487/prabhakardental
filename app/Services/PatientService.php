@@ -19,7 +19,7 @@ class PatientService
     public const VITAL_FIELDS = ['systolic', 'diastolic', 'pulse', 'temperature', 'oxygen_saturation', 'blood_sugar', 'weight', 'height'];
 
     public const HISTORY_FIELDS = [
-        'other_conditions', 'other_allergies', 'allergy_notes', 'sensitivities', 'current_medicines',
+        'other_conditions', 'other_allergies', 'allergy_notes', 'sensitivities', 'sensitivity_notes', 'current_medicines',
         'previous_medical_history', 'previous_dental_history', 'notes',
     ];
 

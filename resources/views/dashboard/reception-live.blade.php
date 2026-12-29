@@ -11,7 +11,7 @@
                 @foreach ($visits as $visit)
                     <tr>
                         <td class="text-lg font-semibold tabular-nums">{{ $visit->token_number }}</td>
-                        <td><a class="link" href="{{ route('patients.show', $visit->patient) }}">{{ $visit->patient->name }}</a><div class="hint"><span class="code">{{ $visit->patient->patient_code }}</span> · {{ $visit->patient->mobile }}@if ($visit->complaint) · {{ $visit->complaint }}@endif</div></td>
+                        <td><a class="link" href="{{ route('patients.show', $visit->patient) }}">{{ $visit->patient->name }}</a><div class="hint"><span class="code">{{ $visit->patient->patient_code }}</span> · {{ $visit->patient->phoneLabel() }}@if ($visit->complaint) · {{ $visit->complaint }}@endif</div></td>
                         <td><x-badge :status="$visit->type"/></td>
                         <td><x-badge :status="$visit->status"/><div class="hint mt-0.5">since {{ ($visit->completed_at ?? $visit->started_at ?? $visit->checked_in_at)->format('h:i A') }}</div></td>
                         <td><div class="flex justify-end gap-2">

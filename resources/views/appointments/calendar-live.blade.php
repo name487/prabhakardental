@@ -21,7 +21,7 @@
                 <div class="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-slate-100 px-5 py-3.5 last:border-0 {{ $a->status->value === 'cancelled' ? 'opacity-60' : '' }}">
                     <span class="h-10 w-1.5 rounded-full" style="background: {{ $a->treatment?->color ?? '#94a3b8' }}"></span>
                     <span class="w-40 text-sm font-semibold tabular-nums">{{ $a->starts_at->format('h:i') }} – {{ $a->ends_at->format('h:i A') }}</span>
-                    <div class="min-w-48 flex-1 text-sm"><a class="link" href="{{ route('patients.show', $a->patient) }}">{{ $a->patient->name }}</a> <span class="text-slate-500">{{ $a->patient->mobile }}</span><p class="hint">{{ collect([$a->treatment?->name, $a->complaint, $a->cancel_reason])->filter()->implode(' · ') ?: 'Consultation' }}</p></div>
+                    <div class="min-w-48 flex-1 text-sm"><a class="link" href="{{ route('patients.show', $a->patient) }}">{{ $a->patient->name }}</a> <span class="text-slate-500">{{ $a->patient->phoneLabel() }}</span><p class="hint">{{ collect([$a->treatment?->name, $a->complaint, $a->cancel_reason])->filter()->implode(' · ') ?: 'Consultation' }}</p></div>
                     <x-badge :status="$a->type"/><x-badge :status="$a->status"/>
                     <div class="flex gap-2">@if ($a->status->value === 'booked' && $a->starts_at->isToday())<form method="post" action="{{ route('appointments.check-in', $a) }}">@csrf<button class="btn btn-primary btn-sm">Check in</button></form>@endif<a class="btn btn-secondary btn-sm" href="{{ route('patients.show', $a->patient) }}">Records</a><a class="btn btn-secondary btn-sm" href="{{ route('appointments.show', $a) }}">Manage</a></div>
                 </div>

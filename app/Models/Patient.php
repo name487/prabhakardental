@@ -158,6 +158,11 @@ class Patient extends Model
         return $this->age() < 18;
     }
 
+    public function phoneLabel(): string
+    {
+        return $this->mobile ?: 'No mobile';
+    }
+
     public function ageGender(): string
     {
         return $this->age().' y / '.$this->gender->label();

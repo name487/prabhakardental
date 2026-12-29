@@ -13,6 +13,8 @@ class MedicalHistory extends Model
 {
     use AppendOnly, Auditable;
 
+    private const NONE = '/^none( known)?$/i';
+
     protected $guarded = ['id'];
 
     /** @return array<string, string> */
@@ -23,6 +25,7 @@ class MedicalHistory extends Model
             'other_allergies' => 'encrypted',
             'allergy_notes' => 'encrypted',
             'sensitivities' => 'encrypted',
+            'sensitivity_notes' => 'encrypted',
             'current_medicines' => 'encrypted',
             'previous_medical_history' => 'encrypted',
             'previous_dental_history' => 'encrypted',
@@ -68,9 +71,15 @@ class MedicalHistory extends Model
         return $this->splitList($this->sensitivities);
     }
 
-    /** @return list<string> */
+    /** Whether the patient was asked and said they have no allergies. */
+    public function deniesAllergies(): bool
+    {
+        return $this->allergyNames()->isEmpty() && preg_match(self::NONE, trim((string) $this->other_allergies)) === 1;
+    }
+
+    /** @return list<string> Entries that say "none" are an answer, not an item. */
     private function splitList(?string $text): array
     {
-        return array_values(array_filter(array_map('trim', preg_split('/[,;\n]+/', (string) $text) ?: [])));
+        return array_values(array_filter(array_map('trim', preg_split('/[,;\n]+/', (string) $text) ?: []), fn (string $item) => $item !== '' && ! preg_match(self::NONE, $item)));
     }
 }

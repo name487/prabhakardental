@@ -33,7 +33,7 @@
             <div class="mx-5 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-slate-200 py-3 text-sm first-of-type:border-t-0">
                 <span class="code w-17 shrink-0 text-brand-700">{{ $a->starts_at->format('h:i A') }}</span>
                 <div class="min-w-40 flex-1"><a class="font-semibold text-slate-900 hover:underline" href="{{ $a->visit?->consultation ? route('consultations.show', $a->visit->consultation) : route('patients.show', $a->patient) }}">{{ $a->patient->name }}</a>
-                    <p class="hint"><span class="code">{{ $a->patient->patient_code }}</span> · {{ $a->patient->mobile }}</p>
+                    <p class="hint"><span class="code">{{ $a->patient->patient_code }}</span> · {{ $a->patient->phoneLabel() }}</p>
                     <p class="hint">{{ collect([$a->treatment?->name, $a->complaint])->filter()->implode(' · ') ?: 'Consultation' }}</p></div>
                 <x-badge :status="$a->type"/>
                 @if ($a->status->value !== 'booked')<x-badge :status="$a->status"/>@endif

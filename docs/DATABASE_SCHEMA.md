@@ -250,7 +250,7 @@ Unique: name
 | `id` | bigint(20) unsigned |  | primary key |
 | `patient_code` | varchar(30) |  |  |
 | `name` | varchar(255) |  |  |
-| `mobile` | varchar(20) |  |  |
+| `mobile` | varchar(20) | yes |  |
 | `date_of_birth` | date |  |  |
 | `dob_is_estimated` | tinyint(1) |  |  |
 | `gender` | varchar(10) |  |  |
@@ -286,6 +286,7 @@ Unique: patient_code
 | `created_at` | timestamp |  |  |
 | `sensitivities` | text | yes | encrypted |
 | `allergy_notes` | text | yes | encrypted |
+| `sensitivity_notes` | text | yes | encrypted |
 
 ### `medical_condition_medical_history`
 

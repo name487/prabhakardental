@@ -14,7 +14,7 @@
                     <form method="get" data-filter="visit-patients"><label class="label" for="visit-search">Search patients</label><input id="visit-search" type="search" name="q" value="{{ request('q') }}" class="input" placeholder="ID, name or mobile" autocomplete="off"></form>
                     <div id="visit-patients" class="mt-3 flex max-h-[25rem] flex-col gap-1.5 overflow-y-auto">
                         @forelse ($recent as $person)
-                            <a class="pick" href="{{ route('visits.create', ['patient' => $person->id]) }}" data-preview="{{ route('patients.summary', $person) }}"><span class="avatar" aria-hidden="true">{{ $person->initials() }}</span><span class="min-w-0"><span class="block truncate font-semibold text-slate-900">{{ $person->name }}</span><span class="block text-[13px] text-slate-500"><span class="code">{{ $person->patient_code }}</span> · {{ $person->mobile }}</span></span></a>
+                            <a class="pick" href="{{ route('visits.create', ['patient' => $person->id]) }}" data-preview="{{ route('patients.summary', $person) }}"><span class="avatar" aria-hidden="true">{{ $person->initials() }}</span><span class="min-w-0"><span class="block truncate font-semibold text-slate-900">{{ $person->name }}</span><span class="block text-[13px] text-slate-500"><span class="code">{{ $person->patient_code }}</span> · {{ $person->phoneLabel() }}</span></span></a>
                         @empty <x-empty>{{ request('q') ? 'No patient matches that search.' : 'No patients yet.' }}</x-empty> @endforelse
                     </div>
                 </div>

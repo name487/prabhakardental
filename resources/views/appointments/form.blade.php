@@ -6,10 +6,10 @@
     <form method="post" action="{{ $appointment ? route('appointments.update', $appointment) : route('appointments.store') }}" class="card space-y-5 p-5"
         x-data="appointmentForm('{{ route('appointments.slots') }}', { date: @js(old('date', $date)), time: @js(old('time', $time ?? '')), duration: {{ (int) old('duration', $source ? $source->starts_at->diffInMinutes($source->ends_at) : $slotMinutes) }}, except: {{ $appointment?->id ?? 'null' }} })">
         @csrf @if ($appointment) @method('put') @endif
-        @if ($appointment)<p class="text-sm"><strong>{{ $patient->name }}</strong> · {{ $patient->patient_code }} · {{ $patient->mobile }}</p>
+        @if ($appointment)<p class="text-sm"><strong>{{ $patient->name }}</strong> · {{ $patient->patient_code }} · {{ $patient->phoneLabel() }}</p>
         @else
             @php($chosen = $patient ?? \App\Models\Patient::query()->find(old('patient_id')))
-            <div><p class="label">Patient *</p><x-patient-search pick :selected="$chosen ? ['id' => $chosen->id, 'name' => $chosen->name, 'code' => $chosen->patient_code, 'mobile' => $chosen->mobile] : null"/></div>
+            <div><p class="label">Patient *</p><x-patient-search pick :selected="$chosen ? ['id' => $chosen->id, 'name' => $chosen->name, 'code' => $chosen->patient_code, 'mobile' => $chosen->phoneLabel()] : null"/></div>
             @if ($followUp)<input type="hidden" name="follow_up_id" value="{{ $followUp->id }}"><p class="hint">For follow-up due {{ $followUp->due_date->format('d M Y') }}: {{ $followUp->reason }}</p>@endif
         @endif
         <fieldset><legend class="label">Type *</legend><div class="flex gap-2">@foreach ($types as $type)<label class="tick"><input type="radio" name="type" value="{{ $type->value }}" required @checked(old('type', $source?->type->value ?? ($followUp ? 'follow_up' : 'new')) === $type->value)>{{ $type->label() }}</label>@endforeach</div></fieldset>
