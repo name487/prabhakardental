@@ -1,0 +1,42 @@
+<?php
+
+namespace App\Enums;
+
+enum Role: string
+{
+    case Receptionist = 'receptionist';
+    case Doctor = 'doctor';
+    case Admin = 'admin';
+
+    public function label(): string
+    {
+        return match ($this) {
+            self::Receptionist => 'Receptionist',
+            self::Doctor => 'Doctor',
+            self::Admin => 'Administrator',
+        };
+    }
+
+    /**
+     * Abilities granted to each role. Users flagged `is_admin` additionally receive the Admin set.
+     *
+     * @return list<string>
+     */
+    public function abilities(): array
+    {
+        return match ($this) {
+            self::Receptionist => [
+                'patients.view', 'patients.manage', 'vitals.manage', 'appointments.manage', 'followups.manage',
+                'billing.view', 'billing.manage', 'reception.dashboard',
+            ],
+            self::Doctor => [
+                'patients.view', 'patients.manage', 'vitals.manage', 'appointments.manage', 'followups.manage',
+                'billing.view', 'clinical.view', 'clinical.manage', 'libraries.clinical', 'doctor.dashboard',
+            ],
+            self::Admin => [
+                'patients.view', 'patients.archive', 'billing.view', 'billing.void', 'libraries.clinical',
+                'libraries.pricing', 'reports.view', 'users.manage', 'settings.manage', 'audit.view', 'backups.manage',
+            ],
+        };
+    }
+}

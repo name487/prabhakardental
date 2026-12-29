@@ -1,0 +1,8 @@
+@extends('pdf.base')
+@section('title', $patient->patient_code)
+@section('right')<strong style="font-size:12pt">PATIENT RECORD</strong><br><span class="muted">Copy made {{ now()->format('d M Y') }}</span>@endsection
+@section('content')
+<table class="box">@foreach (['Name' => $patient->name, 'Patient ID' => $patient->patient_code, 'Date of birth' => $patient->date_of_birth->format('d M Y').($patient->dob_is_estimated ? ' (estimated from age)' : ''), 'Gender' => $patient->gender->label(), 'Mobile' => $patient->mobile, 'Address' => $patient->address, 'Email' => $patient->email, 'Blood group' => $patient->blood_group, 'Guardian' => trim($patient->guardian_name.' '.$patient->guardian_phone), 'Emergency contact' => trim($patient->emergency_contact_name.' '.$patient->emergency_contact_phone), 'Allergies' => $patient->latestHistory?->allergyNames()->implode(', '), 'Conditions' => $patient->latestHistory?->conditionNames()->implode(', ')] as $label => $value)<tr><td style="width:26%">{{ $label }}</td><td><strong>{{ $value ?: '–' }}</strong></td></tr>@endforeach</table>
+<table class="grid"><thead><tr><th style="width:21%">Date</th><th style="width:19%">Type</th><th>Details</th></tr></thead><tbody>@foreach ($events as $e)<tr><td>{{ $e['at']->format('d M Y, h:i A') }}</td><td>{{ $e['type'] }}</td><td><strong>{{ $e['title'] }}</strong>@if ($e['detail'])<br><span class="pre">{{ $e['detail'] }}</span>@endif</td></tr>@endforeach</tbody></table>
+@if (\App\Models\Setting::get('privacy_contact'))<p class="foot">Privacy questions or corrections: {{ \App\Models\Setting::get('privacy_contact') }}</p>@endif
+@endsection

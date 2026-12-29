@@ -1,1 +1,205 @@
-//
+import Alpine from 'alpinejs';
+import consultation from './consultation';
+import prescriptionEditor from './prescription-editor';
+
+const token = () => document.querySelector('meta[name="csrf-token"]').content;
+
+/** Sends JSON and returns the parsed reply; throws an Error with a readable message on failure. */
+export async function api(url, { method = 'GET', body, background = false } = {}) {
+    let response;
+    try {
+        response = await fetch(url, {
+            method,
+            headers: {
+                Accept: 'application/json',
+                'X-CSRF-TOKEN': token(),
+                ...(body ? { 'Content-Type': 'application/json' } : {}),
+                ...(background ? { 'X-Background': '1' } : {}),
+            },
+            body: body ? JSON.stringify(body) : undefined,
+        });
+    } catch {
+        throw new Error('No connection to the server. Check the network and try again.');
+    }
+    const data = await response.json().catch(() => ({}));
+    if (response.status === 401 || response.status === 419) {
+        window.location.assign('/login');
+        throw new Error('Your session has ended. Sign in again.');
+    }
+    if (!response.ok) {
+        throw new Error(data.errors ? Object.values(data.errors).flat().join(' ') : data.message || 'Something went wrong. Try again.');
+    }
+    return data;
+}
+
+const pageData = (id) => JSON.parse(document.getElementById(id).textContent);
+const debounce = (callback, wait = 300) => {
+    let timer;
+    return function (...args) {
+        clearTimeout(timer);
+        timer = setTimeout(() => callback.apply(this, args), wait);
+    };
+};
+
+/* Patient look-up. Navigates to the patient, or fills a hidden field when `pick` is set. */
+Alpine.data('patientSearch', (url, { pick = false, selected = null } = {}) => ({
+    term: '', results: [], open: false, active: -1, selected, searched: false,
+    init() {
+        const run = debounce(async (term) => {
+            if (term.trim().length < 2) { this.results = []; this.open = false; return; }
+            try {
+                const results = await api(`${url}?q=${encodeURIComponent(term)}`);
+                if (term !== this.term) return;
+                this.results = results; this.searched = true; this.open = true; this.active = -1;
+            } catch { this.results = []; }
+        }, 200);
+        this.$watch('term', run);
+    },
+    move(step) { if (this.results.length) this.active = (this.active + step + this.results.length) % this.results.length; },
+    choose(patient) {
+        if (!patient) return;
+        if (!pick) { window.location.assign(patient.url); return; }
+        this.selected = patient; this.open = false; this.term = '';
+    },
+    enter() { this.choose(this.results[this.active] ?? this.results[0]); },
+}));
+
+/* Warns about possible duplicates while a new patient is being typed in. */
+Alpine.data('patientForm', (url, except = null) => ({
+    matches: [], ageMode: 'age', age: '', dob: '',
+    init() {
+        this.age = this.$root.querySelector('[name=age]')?.dataset.value ?? '';
+        this.dob = this.$root.querySelector('[name=date_of_birth]')?.dataset.value ?? '';
+        this.ageMode = this.dob ? 'dob' : 'age';
+    },
+    get minor() {
+        const years = this.ageMode === 'dob' ? (Date.now() - new Date(this.dob).getTime()) / 31557600000 : parseFloat(this.age);
+        return Number.isFinite(years) && years < 18;
+    },
+    check: debounce(async function () {
+        const form = this.$root;
+        const query = new URLSearchParams({ mobile: form.mobile.value, name: form.name.value, age: this.ageMode === 'age' ? this.age : '', date_of_birth: this.ageMode === 'dob' ? this.dob : '' });
+        if (except) query.set('except', except);
+        if (form.mobile.value.length < 10 && form.name.value.length < 3) { this.matches = []; return; }
+        try { this.matches = await api(`${url}?${query}`); } catch { this.matches = []; }
+    }, 400),
+}));
+
+Alpine.data('appointmentForm', (url, { date, time, duration, except }) => ({
+    date, time, duration, slots: [], loading: false, error: '',
+    init() { this.load(); this.$watch('date', () => { this.time = ''; this.load(); }); },
+    async load() {
+        if (!this.date) return;
+        this.loading = true; this.error = '';
+        try { this.slots = await api(`${url}?date=${this.date}${except ? `&except=${except}` : ''}`); } catch (error) { this.error = error.message; }
+        this.loading = false;
+    },
+    treatment(event) { const minutes = event.target.selectedOptions[0]?.dataset.minutes; if (minutes) this.duration = Number(minutes); },
+    label(value) { const [h, m] = value.split(':').map(Number); return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; },
+}));
+
+const paise = (value) => Math.round((parseFloat(value) || 0) * 100);
+export const rupees = (value) => `₹${(value / 100).toLocaleString('en-IN', { minimumFractionDigits: value % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
+Alpine.data('invoiceForm', () => ({
+    fee: '0', treatments: [], selected: [], extra: [], discount: '', paid: '', method: 'cash',
+    init() { Object.assign(this, pageData('invoice-data')); },
+    get subtotal() {
+        return paise(this.fee) + this.treatments.filter((t) => this.selected.includes(String(t.id))).reduce((sum, t) => sum + paise(t.charges), 0)
+            + this.extra.reduce((sum, line) => sum + paise(line.amount), 0);
+    },
+    get total() { return Math.max(0, this.subtotal - paise(this.discount)); },
+    get balance() { return this.total - paise(this.paid); },
+    rupees,
+}));
+
+Alpine.data('prescriptionTemplates', () => Object.defineProperties({
+    editing: null, name: '', advice: '',
+    edit(template) {
+        this.editing = template ?? { id: null };
+        this.name = template?.name ?? '';
+        this.advice = template?.clinical_advice ?? '';
+        this.items = (template?.items ?? []).map((item) => ({ ...item, label: this.medicineLabel(item.medicine_id) }));
+        this.$refs.dialog.showModal();
+    },
+    changed() {},
+}, Object.getOwnPropertyDescriptors(prescriptionEditor(pageData('template-data')))));
+
+Alpine.data('consultation', () => consultation(pageData('consultation-data'), api, prescriptionEditor));
+
+/* Hover read-out for charts. */
+Alpine.data('chart', () => ({
+    tip: null,
+    show(event, label, value) {
+        const box = this.$root.getBoundingClientRect();
+        const mark = event.currentTarget.getBoundingClientRect();
+        this.tip = { label, value, x: Math.min(Math.max(mark.left - box.left + mark.width / 2, 60), box.width - 60), y: mark.top - box.top };
+    },
+}));
+
+window.Alpine = Alpine;
+Alpine.start();
+
+/* Dialogs */
+document.addEventListener('click', (event) => {
+    const opener = event.target.closest('[data-open]');
+    if (opener) document.getElementById(opener.dataset.open)?.showModal();
+    if (event.target.closest('[data-close]')) event.target.closest('dialog')?.close();
+    const printer = event.target.closest('[data-print]');
+    if (printer) window.print();
+});
+
+/* Confirmation, and protection against double submission. Forms that open a new tab stay usable. */
+document.addEventListener('submit', (event) => {
+    const form = event.target;
+    if (form.dataset.confirm && !window.confirm(form.dataset.confirm)) { event.preventDefault(); return; }
+    if (form.target === '_blank' || form.method === 'dialog') return;
+    setTimeout(() => { if (!event.defaultPrevented) form.querySelectorAll('button[type=submit], button:not([type])').forEach((button) => { button.disabled = true; }); });
+});
+window.addEventListener('pageshow', (event) => { if (event.persisted) window.location.reload(); });
+document.addEventListener('change', (event) => { if (event.target.matches('[data-submit]')) event.target.form.requestSubmit(); });
+
+/* Live regions: refetch every few seconds so reception and doctor see the same queue. */
+document.querySelectorAll('[data-live]').forEach((region) => {
+    let last = region.innerHTML.trim();
+    const status = document.getElementById('live-status');
+    const refresh = async () => {
+        if (document.hidden || document.querySelector('dialog[open]') || (region.contains(document.activeElement) && document.activeElement.matches('input, select, textarea'))) return;
+        try {
+            const response = await fetch(region.dataset.live, { headers: { 'X-Background': '1', Accept: 'text/html' }, redirect: 'manual' });
+            if (response.type === 'opaqueredirect' || response.status === 401) { window.location.assign('/login'); return; }
+            if (!response.ok) throw new Error();
+            const html = (await response.text()).trim();
+            if (html !== last && !document.querySelector('dialog[open]')) { region.innerHTML = html; last = html; }
+            if (status) { status.textContent = 'Live'; status.className = 'badge tone-green'; }
+        } catch {
+            if (status) { status.textContent = 'Offline: showing earlier data'; status.className = 'badge tone-red'; }
+        }
+    };
+    setInterval(refresh, 8000);
+    document.addEventListener('visibilitychange', refresh);
+});
+
+/* Idle sign-out: warn one minute before the server ends the session. */
+const idle = document.getElementById('idle-dialog');
+if (idle) {
+    const limit = Number(idle.dataset.minutes) * 60000;
+    let touched = Date.now();
+    let pinged = Date.now();
+    const touch = () => {
+        if (idle.open) return;
+        touched = Date.now();
+        // Typing in a long form is activity the server cannot see, so tell it now and then.
+        if (touched - pinged > 60000) { pinged = touched; api('/ping', { method: 'POST' }).catch(() => {}); }
+    };
+    ['pointerdown', 'keydown', 'scroll', 'pointermove'].forEach((name) => document.addEventListener(name, touch, { passive: true, capture: true }));
+    idle.querySelector('[data-stay]').addEventListener('click', () => { idle.close(); touched = 0; pinged = 0; touch(); });
+    idle.addEventListener('cancel', (event) => event.preventDefault());
+    setInterval(() => {
+        const left = limit - (Date.now() - touched);
+        if (left <= 0) window.location.assign('/login');
+        else if (left <= 60000) {
+            if (!idle.open) idle.showModal();
+            idle.querySelector('[data-seconds]').textContent = Math.ceil(left / 1000);
+        }
+    }, 1000);
+}

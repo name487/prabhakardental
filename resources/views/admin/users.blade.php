@@ -1,0 +1,7 @@
+<x-layout title="Users">
+    <div class="mb-5 flex items-center justify-between"><h1>Users</h1><button type="button" class="btn btn-primary" data-open="add"><x-icon name="plus"/>Add user</button></div>
+    @unless ($users->contains(fn ($u) => $u->role->value === 'doctor' && $u->is_active))<p class="mb-5 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">Add the doctor's account. Appointments and check-in need it.</p>@endunless
+    <section class="card overflow-x-auto"><table class="table"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Last signed in</th><th>Status</th><th></th></tr></thead><tbody>@foreach ($users as $u)<tr><td class="font-medium">{{ $u->name }}@if ($u->qualifications)<div class="hint">{{ $u->qualifications }}</div>@endif</td><td>{{ $u->email }}</td><td>{{ $u->role->label() }}{{ $u->is_admin && $u->role->value !== 'admin' ? ' + administrator' : '' }}</td><td>{{ $u->last_login_at?->format('d M Y, h:i A') ?? 'Never' }}</td><td><x-badge :tone="$u->is_active ? 'green' : 'gray'">{{ $u->is_active ? 'Active' : 'Switched off' }}</x-badge></td><td class="text-right"><button type="button" class="btn btn-secondary btn-sm" data-open="user-{{ $u->id }}">Edit</button></td></tr>@endforeach</tbody></table></section>
+    @foreach ($users as $u)<x-modal id="user-{{ $u->id }}" title="Edit {{ $u->name }}" width="max-w-2xl">@include('admin.user-form', ['entry' => $u])</x-modal>@endforeach
+    <x-modal id="add" title="Add user" width="max-w-2xl">@include('admin.user-form', ['entry' => null])</x-modal>
+</x-layout>

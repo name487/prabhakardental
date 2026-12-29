@@ -1,0 +1,3 @@
+@props(['title', 'rows', 'money' => false, 'color' => '#257de0'])
+@php($max = max(array_column($rows, 'value') ?: [1]))
+<section class="card p-5"><h2 class="mb-4">{{ $title }}</h2>@forelse ($rows as $row)<div class="mb-3 last:mb-0"><div class="mb-1 flex justify-between gap-3 text-sm"><span>{{ $row['label'] }}</span><span class="font-medium tabular-nums">{{ $money ? \App\Support\Money::format($row['value']) : number_format($row['value']) }}</span></div><div class="h-2.5 rounded-r" style="width: {{ max(1, $max > 0 ? $row['value'] / $max * 100 : 0) }}%; background: {{ $color }}"></div></div>@empty <x-empty>Nothing recorded in this period.</x-empty> @endforelse</section>

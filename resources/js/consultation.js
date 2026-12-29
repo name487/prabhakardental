@@ -1,0 +1,161 @@
+const addDays = (date, days) => { const next = new Date(`${date}T12:00:00`); next.setDate(next.getDate() + days); return next.toISOString().slice(0, 10); };
+
+export default (cfg, api, prescriptionEditor) => {
+    const editor = Object.getOwnPropertyDescriptors(prescriptionEditor(cfg));
+
+    const component = {
+        cfg, state: cfg.state,
+        tab: ['chart', 'treatment', 'prescription', 'finish', 'history'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'chart',
+        selected: [], showPrimary: cfg.showPrimary, surfaces: [],
+        diagnosisTerm: '', treatmentTerm: '', customDiagnosis: '',
+        treatmentStatus: 'planned', treatmentDate: cfg.today,
+        details: { ...cfg.state.details }, advice: '', special: '', acknowledged: false,
+        busy: 0, error: '', saveState: 'saved', reviewed: false, session: null, showClosed: false,
+        queue: Promise.resolve(), timers: {}, pending: {},
+
+        init() {
+            this.loadPrescription();
+            this.$watch('tab', (tab) => history.replaceState(null, '', `#${tab}`));
+            window.addEventListener('beforeunload', (event) => { if (this.saveState !== 'saved') event.preventDefault(); });
+        },
+        loadPrescription() {
+            const rx = this.state.prescription;
+            this.items = (rx?.items ?? []).map((item) => ({ ...item }));
+            this.advice = rx?.clinical_advice ?? '';
+            this.special = rx?.special_instructions ?? '';
+            this.acknowledged = rx?.allergy_acknowledged ?? false;
+        },
+        get canPrescribe() { return this.state.draft || this.state.prescription !== null; },
+
+        /** Requests run one at a time so a slow reply can never overwrite a newer one. */
+        send(method, path, body) {
+            this.busy++;
+            this.error = '';
+            const run = this.queue.then(() => api(`${cfg.base}/${path}`, { method, body })).then((data) => { this.state = data.state; return data; });
+            this.queue = run.catch(() => {});
+            return run.catch((error) => { this.error = error.message; return null; }).finally(() => { this.busy--; });
+        },
+        autosave(key, save) {
+            this.saveState = 'saving';
+            clearTimeout(this.timers[key]);
+            this.pending[key] = save;
+            this.timers[key] = setTimeout(() => this.flush(key), 700);
+        },
+        async flush(only = null) {
+            const keys = only ? [only] : Object.keys(this.pending);
+            let ok = true;
+            for (const key of keys) {
+                const save = this.pending[key];
+                if (!save) continue;
+                clearTimeout(this.timers[key]);
+                delete this.pending[key];
+                if (!(await save())) { this.pending[key] ??= save; ok = false; }
+            }
+            this.saveState = !ok ? 'failed' : Object.keys(this.pending).length ? 'saving' : 'saved';
+            return ok;
+        },
+        saveDetails() { this.autosave('details', () => this.send('PUT', 'details', this.details)); },
+        changed() {
+            this.autosave('prescription', () => this.send('PUT', 'prescription', {
+                items: this.items, clinical_advice: this.advice, special_instructions: this.special,
+                follow_up_date: this.state.draft ? this.details.follow_up_date : this.state.prescription?.follow_up_date, allergy_acknowledged: this.acknowledged,
+            }));
+        },
+        append(target, key, text) {
+            const value = target === null ? this[key] : target[key];
+            const lines = (value || '').split('\n').filter(Boolean);
+            const next = lines.includes(text) ? lines.filter((line) => line !== text) : [...lines, text];
+            if (target === null) this[key] = next.join('\n'); else target[key] = next.join('\n');
+        },
+        has(value, text) { return (value || '').split('\n').includes(text); },
+
+        /* Tooth chart */
+        toggleTooth(tooth) { this.selected = this.selected.includes(tooth) ? this.selected.filter((t) => t !== tooth) : [...this.selected, tooth]; },
+        toggleGroup(teeth) { this.selected = teeth.every((t) => this.selected.includes(t)) ? this.selected.filter((t) => !teeth.includes(t)) : [...new Set([...this.selected, ...teeth])]; },
+        toothColor(tooth) { return this.state.teeth[tooth]?.color ?? '#ffffff'; },
+        toothSymbol(tooth) { const mark = this.state.teeth[tooth]?.symbol; return mark && mark !== 'H' ? mark : ''; },
+        toothTreatments(tooth) { return this.state.treatments.filter((t) => t.teeth.includes(tooth)); },
+        toothStatus(tooth) {
+            const statuses = this.toothTreatments(tooth).map((t) => t.status);
+            return ['in_progress', 'planned', 'recommended', 'completed'].find((s) => statuses.includes(s)) ?? null;
+        },
+        toothTitle(tooth) {
+            const parts = [`Tooth ${tooth}`];
+            if (this.state.teeth[tooth]) parts.push(this.state.teeth[tooth].condition);
+            (this.state.toothDiagnoses[tooth] ?? []).forEach((d) => parts.push(d.name));
+            this.toothTreatments(tooth).forEach((t) => parts.push(`${t.name}: ${t.status_label}`));
+            return parts.join(' · ');
+        },
+        get teethLabel() { return this.selected.length ? [...this.selected].sort((a, b) => a - b).join(', ') : ''; },
+        toggleSurface(code) { this.surfaces = this.surfaces.includes(code) ? this.surfaces.filter((s) => s !== code) : [...this.surfaces, code]; },
+        async markTeeth(condition) {
+            if (await this.send('POST', 'teeth', { teeth: this.selected, tooth_condition_id: condition.id, surfaces: this.surfaces })) this.surfaces = [];
+        },
+
+        /* Diagnoses */
+        grouped(list, term) {
+            const needle = term.trim().toLowerCase();
+            const groups = {};
+            list.filter((row) => !needle || `${row.name} ${row.category}`.toLowerCase().includes(needle)).forEach((row) => (groups[row.category || 'Other'] ??= []).push(row));
+            return Object.entries(groups);
+        },
+        diagnosisRows(diagnosis) {
+            const teeth = this.selected.length ? this.selected : [null];
+            return teeth.map((tooth) => this.state.diagnoses.find((d) => d.name === diagnosis.name && d.tooth === tooth)).filter(Boolean);
+        },
+        diagnosisOn(diagnosis) { return this.diagnosisRows(diagnosis).length === (this.selected.length || 1); },
+        async toggleDiagnosis(diagnosis) {
+            if (this.diagnosisOn(diagnosis)) { for (const row of this.diagnosisRows(diagnosis)) await this.send('DELETE', `diagnoses/${row.id}`); }
+            else await this.send('POST', 'diagnoses', { diagnosis_ids: [diagnosis.id], teeth: this.selected });
+        },
+        async addCustomDiagnosis() {
+            if (!this.customDiagnosis.trim()) return;
+            const data = await this.send('POST', 'diagnoses/custom', { name: this.customDiagnosis, teeth: this.selected });
+            if (!data) return;
+            if (!cfg.diagnoses.some((d) => d.id === data.diagnosis.id)) this.cfg.diagnoses.push(data.diagnosis);
+            this.customDiagnosis = '';
+        },
+
+        /* Treatments */
+        addTreatment(treatment) { return this.send('POST', 'treatments', { treatment_ids: [treatment.id], teeth: this.selected, status: this.treatmentStatus, treatment_date: this.treatmentDate || null }); },
+        patchTreatment(treatment, changes) { return this.send('PATCH', `treatments/${treatment.id}`, changes); },
+        get visibleTreatments() { return this.state.treatments.filter((t) => t.current || this.showClosed || !['completed', 'cancelled'].includes(t.status)); },
+        openSession(treatment) { this.session = { treatment, performed_on: cfg.today, notes: '', next_session_date: '' }; this.$refs.session.showModal(); },
+        async saveSession() {
+            const { treatment, performed_on, notes, next_session_date } = this.session;
+            this.$refs.session.close();
+            await this.send('POST', `treatments/${treatment.id}/sessions`, { performed_on, notes, next_session_date: next_session_date || null });
+        },
+        get openTotal() { return this.state.treatments.filter((t) => !['cancelled', 'recommended'].includes(t.status) && !t.billed).reduce((sum, t) => sum + Math.round(parseFloat(t.charges) * 100), 0) / 100; },
+
+        /* Prescription */
+        applyTemplate(event) {
+            const template = cfg.templates.find((t) => t.id === Number(event.target.value));
+            event.target.value = '';
+            if (!template) return;
+            template.items.forEach((item) => {
+                const medicine = cfg.medicines.find((m) => m.id === item.medicine_id);
+                if (medicine && !this.hasMedicine(medicine.id)) this.addMedicine(medicine, { ...item, label: medicine.label });
+            });
+            if (template.clinical_advice && !this.has(this.advice, template.clinical_advice)) this.append(null, 'advice', template.clinical_advice);
+            this.changed();
+        },
+
+        /* Finish */
+        followUp(days) { this.details.follow_up_date = days === null ? '' : addDays(cfg.today, days); this.saveDetails(); },
+        async complete() {
+            if (!(await this.flush())) return;
+            if (await this.send('POST', 'complete', { reviewed: this.reviewed })) window.scrollTo({ top: 0, behavior: 'smooth' });
+        },
+        async approveRevision(event) {
+            event.preventDefault();
+            const form = event.target;
+            if (await this.flush()) form.submit();
+        },
+        date(value) { return value ? new Date(`${value}T12:00:00`).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : ''; },
+        money(value) { return `₹${Number(value).toLocaleString('en-IN')}`; },
+    };
+
+    // Descriptors, not spread, so the editor's getters stay live.
+    return Object.defineProperties(component, editor);
+};
