@@ -42,7 +42,7 @@ const debounce = (callback, wait = 300) => {
 };
 
 /* Patient look-up. Navigates to the patient, or fills a hidden field when `pick` is set. */
-Alpine.data('patientSearch', (url, { pick = false, selected = null } = {}) => ({
+Alpine.data('patientSearch', (url, { pick = false, visit = null, selected = null } = {}) => ({
     term: '', results: [], open: false, active: -1, selected, searched: false,
     init() {
         const run = debounce(async (term) => {
@@ -58,7 +58,7 @@ Alpine.data('patientSearch', (url, { pick = false, selected = null } = {}) => ({
     move(step) { if (this.results.length) this.active = (this.active + step + this.results.length) % this.results.length; },
     choose(patient) {
         if (!patient) return;
-        if (!pick) { window.location.assign(patient.url); return; }
+        if (!pick) { window.location.assign(visit ? `${visit}?patient=${patient.id}` : patient.url); return; }
         this.selected = patient; this.open = false; this.term = '';
     },
     enter() { this.choose(this.results[this.active] ?? this.results[0]); },
@@ -101,11 +101,19 @@ Alpine.data('appointmentForm', (url, { date, time, duration, except }) => ({
 const paise = (value) => Math.round((parseFloat(value) || 0) * 100);
 export const rupees = (value) => `₹${(value / 100).toLocaleString('en-IN', { minimumFractionDigits: value % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
 Alpine.data('invoiceForm', () => ({
-    fee: '0', treatments: [], selected: [], extra: [], discount: '', paid: '', method: 'cash',
+    fee: '0', treatments: [], selected: [], catalogue: [], lines: [], extra: [], discount: '', paid: '', method: 'cash',
     init() { Object.assign(this, pageData('invoice-data')); },
     get subtotal() {
         return paise(this.fee) + this.treatments.filter((t) => this.selected.includes(String(t.id))).reduce((sum, t) => sum + paise(t.charges), 0)
+            + this.lines.reduce((sum, line) => sum + this.lineTotal(line), 0)
             + this.extra.reduce((sum, line) => sum + paise(line.amount), 0);
+    },
+    lineTotal(line) { return paise(line.amount) * (parseInt(line.quantity, 10) || 0); },
+    treatmentName(id) { return this.catalogue.find((t) => t.id === Number(id))?.name ?? ''; },
+    addLine(event) {
+        const treatment = this.catalogue.find((t) => t.id === Number(event.target.value));
+        event.target.value = '';
+        if (treatment) this.lines.push({ treatment_id: treatment.id, quantity: 1, amount: treatment.price });
     },
     get total() { return Math.max(0, this.subtotal - paise(this.discount)); },
     get balance() { return this.total - paise(this.paid); },

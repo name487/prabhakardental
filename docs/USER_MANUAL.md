@@ -4,22 +4,22 @@ Works in a current Chrome, Edge, Safari or Firefox on a computer or tablet. Sign
 
 ## Reception
 
-### A new patient arrives
+### A patient arrives: New visit
 
-1. **New patient**. Enter name, mobile, age or date of birth, and gender. A parent or guardian is required for anyone under 18.
-2. If a yellow notice says the person may already be registered, open that profile. Only tick "This is a different person" when it is, such as a family member on the same phone.
-3. Fill in medical history and allergies. **Allergies matter most**: the prescription warning depends on them.
-4. Read the privacy notice to the patient, tick their agreement, and press **Register patient**. The patient ID is created for you.
-5. On the profile, choose the visit type and complaint and press **Add to today's queue**. Record vital signs on the same page.
+A visit has six steps, shown across the top. Reception does the first two; the doctor does the rest. A doctor working alone can do all six.
 
-### A returning patient arrives
+1. **Registration**. Press **Start a visit** (or **New visit**) and answer "Is this an existing patient?"
+   - **Yes**: search by name, mobile or patient ID, then choose the visit type and complaint and enter vital signs.
+   - **No**: enter name, mobile, age or date of birth, and gender. A parent or guardian is required for anyone under 18. Fill in medical history and allergies: **the prescription warning depends on them**. Read out the privacy notice, tick the agreement, and press **Register and continue**.
+   - If a yellow notice says the person may already be registered, open that profile. Only tick "This is a different person" when it is, such as a family member on the same phone.
+2. **Payment & billing**. Bill now, or press **Bill later, send to doctor**. Treatments added from the price list are matched to what the doctor records at this visit, so they are not charged twice.
 
-Type a name, mobile or patient ID in the search box at the top, open the profile, and add them to the queue. If they have an appointment today, press **Check in** beside it instead.
+The patient is in today's queue as soon as step 1 is saved. For a booked patient you can also press **Check in** beside the appointment.
 
 ### Appointments
 
 - **Calendar > New appointment**. Only free times can be chosen; two people cannot be given the same time.
-- Use **Day**, **Week** and **Month**, and filter by treatment. Press **+** on a day to book on it.
+- Use **Day**, **Week** and **Month**, and filter by follow-ups, new patients or treatment. The bar on each day shows how busy it is. Press **+** on a day to book on it.
 - **Change** moves an appointment, cancels it with a reason, or marks **Did not come**.
 
 ### Follow-ups
@@ -37,27 +37,29 @@ A wrong payment or invoice can only be reversed by an administrator, who gives a
 
 ## Doctor
 
-Your dashboard shows the queue, today's appointments, overdue follow-ups and pending sessions, and refreshes by itself. Press **Start consultation**.
+**Today** shows the queue, appointments, overdue follow-ups and pending sessions, and refreshes by itself. Press **Start consultation**, or **Start a visit** to register someone yourself.
 
-Work across the tabs. Everything saves as you go; wait for **All changes saved** before closing the page. Allergies stay visible at the top.
+Everything saves as you go; wait for **All changes saved** before closing the page. The patient's allergies, vital signs and medicines stay beside every step.
 
-1. **Chart & diagnosis**. Tap one or more teeth, then the condition, then the diagnoses. With no tooth selected, a diagnosis is general. **Milk teeth** shows the primary set. Tap complaints and findings, or type.
-2. **Treatment**. With teeth selected, choose the status and tap a treatment. Change status, charge, dates and planned sessions on each card. **Record session** notes what was done today.
-3. **Prescription**. Tap a medicine; its usual dose is filled in. **Check and change every line**, or use one of your templates. If an allergy matches, you must review the warning. The absence of a warning is not a safety check.
-4. **Review & finish**. Read the summary, set the follow-up, tick that you approve, and press **Complete consultation**. Then print the prescription.
+3. **Consultation**. Under **Examination & diagnosis**, tap complaints and findings or type, tap one or more teeth, then the condition, then the diagnoses. With no tooth selected, a diagnosis is general. Under **Treatment & plan**, choose the status and tap a treatment; **Record session** notes what was done today. The treatment plan is printed on the prescription.
+4. **Prescription**. Tap a medicine; its usual dose is filled in. **Check and change every line**, or use one of your templates. If an allergy matches, you must review the warning. The absence of a warning is not a safety check.
+5. **Save & print**. Read the preview, set when the next visit is due, tick that you approve, and press **Save visit**. Then print the prescription and bill anything still open.
+6. **Follow-up**. Book the next visit now, or finish. If you do not book, the due date stays on the follow-up list.
 
 After completion the consultation is locked. Use **Add addendum** for a correction, or **Revise** on the prescription. The earlier version stays on record and can still be reprinted.
 
 **Patient history** shows earlier visits. **Full history** on the profile is the complete timeline.
 
-Under **Libraries** you keep the lists of diagnoses, medicines, conditions, quick options and prescription templates. **Switch off** hides an entry from new records without changing old ones.
+Under **Catalog** you keep the lists of diagnoses, medicines, conditions, quick options and prescription templates. **Switch off** hides an entry from new records without changing old ones.
 
 ## Administrator
+
+Users, Clinic settings, Audit log and Backups are in the menu under your initials.
 
 | Screen | Use |
 |---|---|
 | **Reports** | Charts, and ten detailed reports. Choose dates, then export to Excel or PDF. |
-| **Libraries** | Treatment prices, and all the lists above. A new price does not alter existing treatments or invoices. |
+| **Catalog** | Treatment prices, and all the lists above. A new price does not alter existing treatments or invoices. |
 | **Users** | Add people, reset passwords, switch off leavers. A new person must choose their own password at first sign-in. |
 | **Clinic settings** | Details and logo for printing, hours, charges, numbering, privacy notice, sign-out time, WhatsApp. |
 | **Audit log** | Who did what and when. Filter by person, action, date or patient ID. |

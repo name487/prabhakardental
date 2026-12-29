@@ -1,6 +1,6 @@
 @php($s = fn ($key) => \App\Models\Setting::get($key))
 <x-layout title="Clinic settings">
-    <h1 class="mb-5">Clinic settings</h1>
+    <x-page-head eyebrow="Administration" title="Clinic settings"/>
     <form method="post" action="{{ route('settings.update') }}" enctype="multipart/form-data" class="max-w-4xl space-y-5">@csrf @method('put')
         <section class="card"><div class="card-head"><h2>Clinic details</h2><p class="hint">Printed on prescriptions and invoices</p></div><div class="grid gap-4 p-5 md:grid-cols-2">
             <x-field name="clinic_name" label="Clinic name" :value="$s('clinic_name')" required/><x-field name="clinic_phone" label="Phone" :value="$s('clinic_phone')"/><x-field name="clinic_address" label="Address" type="textarea" :value="$s('clinic_address')"/><x-field name="clinic_email" label="Email" type="email" :value="$s('clinic_email')"/>

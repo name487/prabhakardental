@@ -3,10 +3,12 @@
 namespace App\Services;
 
 use App\Enums\PrescriptionStatus;
+use App\Enums\TreatmentStatus;
 use App\Models\AuditLog;
 use App\Models\Consultation;
 use App\Models\Medicine;
 use App\Models\Patient;
+use App\Models\PatientTreatment;
 use App\Models\Prescription;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -88,6 +90,8 @@ class PrescriptionService
             $prescription->update([
                 'status' => PrescriptionStatus::Approved,
                 'diagnosis_text' => $this->diagnosisText($prescription->consultation),
+                'allergy_text' => $prescription->patient->loadMissing('latestHistory')->latestHistory?->allergyNames()->implode(', '),
+                'treatment_text' => $this->treatmentText($prescription->consultation),
                 'approved_at' => now(),
                 'approved_by' => $doctor->id,
             ]);
@@ -159,6 +163,13 @@ class PrescriptionService
         }
 
         return array_values(array_unique($warnings));
+    }
+
+    /** Treatments worked on or planned at this consultation, for the printed prescription. */
+    public function treatmentText(Consultation $consultation): string
+    {
+        return $consultation->treatments()->with('teeth')->where('status', '!=', TreatmentStatus::Cancelled)->oldest('id')->get()
+            ->map(fn (PatientTreatment $t) => $t->name.($t->teethLabel() ? " (tooth {$t->teethLabel()})" : '').': '.mb_strtolower($t->status->label()))->implode("\n");
     }
 
     public function diagnosisText(Consultation $consultation): string

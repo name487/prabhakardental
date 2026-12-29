@@ -20,6 +20,8 @@ class Prescription extends Model
         return [
             'status' => PrescriptionStatus::class,
             'diagnosis_text' => 'encrypted',
+            'allergy_text' => 'encrypted',
+            'treatment_text' => 'encrypted',
             'clinical_advice' => 'encrypted',
             'special_instructions' => 'encrypted',
             'follow_up_date' => 'date',

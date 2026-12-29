@@ -135,6 +135,12 @@ class Patient extends Model
         return $this->hasMany(ContactLog::class);
     }
 
+    /** Up to two letters for the round marker beside a name. */
+    public function initials(): string
+    {
+        return collect(explode(' ', $this->name))->filter()->take(2)->map(fn (string $part) => mb_strtoupper(mb_substr($part, 0, 1)))->implode('');
+    }
+
     public function age(): int
     {
         return (int) $this->date_of_birth->age;

@@ -7,6 +7,7 @@ use App\Models\Concerns\Auditable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Consultation extends Model
 {
@@ -21,6 +22,7 @@ class Consultation extends Model
             'status' => ConsultationStatus::class,
             'complaint' => 'encrypted',
             'findings' => 'encrypted',
+            'treatment_plan' => 'encrypted',
             'notes' => 'encrypted',
             'follow_up_date' => 'date',
             'completed_at' => 'datetime',
@@ -79,6 +81,12 @@ class Consultation extends Model
     public function sessions(): HasMany
     {
         return $this->hasMany(TreatmentSession::class)->orderBy('id');
+    }
+
+    /** @return HasOne<FollowUp, $this> */
+    public function followUp(): HasOne
+    {
+        return $this->hasOne(FollowUp::class)->latestOfMany();
     }
 
     public function isDraft(): bool

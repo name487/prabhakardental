@@ -1,6 +1,6 @@
 @php($booked = ! $appointment || $appointment->status->value === 'booked')
 <x-layout :title="$appointment ? 'Change appointment' : 'New appointment'">
-    <h1 class="mb-5">{{ $appointment ? 'Change appointment' : 'New appointment' }}</h1>
+    <x-page-head eyebrow="Dentist calendar" :title="$appointment ? 'Change appointment' : 'Book appointment'" :back="route('appointments.index', ['date' => $date])"/>
     @unless ($booked)<p class="card mb-5 p-5 text-sm">This appointment is {{ mb_strtolower($appointment->status->label()) }} and can no longer be changed.</p>@else
     <div class="grid items-start gap-5 lg:grid-cols-[1fr_18rem]">
     <form method="post" action="{{ $appointment ? route('appointments.update', $appointment) : route('appointments.store') }}" class="card space-y-5 p-5"

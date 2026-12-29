@@ -5,10 +5,13 @@ namespace App\Services;
 use App\Enums\InvoiceStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\TreatmentStatus;
+use App\Models\Consultation;
 use App\Models\Invoice;
+use App\Models\InvoiceItem;
 use App\Models\Patient;
 use App\Models\PatientTreatment;
 use App\Models\Payment;
+use App\Models\Treatment;
 use App\Models\User;
 use App\Support\Money;
 use Illuminate\Database\Eloquent\Collection;
@@ -25,6 +28,23 @@ class BillingService
         return $patient->treatments()->unbilled()->with('teeth')
             ->whereIn('status', [TreatmentStatus::Planned, TreatmentStatus::InProgress, TreatmentStatus::Completed])
             ->oldest('id')->get();
+    }
+
+    /**
+     * Links a treatment to a line already billed for the same visit, so it is not charged twice.
+     */
+    public function claimPrepaidLine(PatientTreatment $treatment, ?Consultation $consultation): void
+    {
+        if (! $consultation || ! $treatment->treatment_id || in_array($treatment->status, [TreatmentStatus::Recommended, TreatmentStatus::Cancelled], true) || $treatment->isBilled()) {
+            return;
+        }
+        $line = InvoiceItem::query()->whereNull('patient_treatment_id')->where('treatment_id', $treatment->treatment_id)
+            ->whereHas('invoice', fn ($invoice) => $invoice->where('visit_id', $consultation->visit_id)->where('status', '!=', InvoiceStatus::Cancelled))
+            ->oldest('id')->lockForUpdate()->first();
+        if ($line) {
+            $line->update(['patient_treatment_id' => $treatment->id]);
+            $treatment->update(['charges' => $line->amount]);
+        }
     }
 
     /** @param array<string, mixed> $data */
@@ -51,6 +71,13 @@ class BillingService
                     'description' => $treatment->name.($teeth ? " (tooth {$teeth})" : ''),
                     'amount' => $treatment->charges,
                 ];
+            }
+            foreach ($data['catalogue'] ?? [] as $line) {
+                // One line per treatment, so each can later be matched to the one the doctor records.
+                $treatment = Treatment::query()->active()->findOrFail($line['treatment_id']);
+                for ($i = 0; $i < (int) $line['quantity']; $i++) {
+                    $items[] = ['type' => 'treatment', 'treatment_id' => $treatment->id, 'description' => $treatment->name, 'amount' => $line['amount']];
+                }
             }
             foreach ($data['additional'] ?? [] as $line) {
                 if (Money::toPaise($line['amount'] ?? 0) > 0) {

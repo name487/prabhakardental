@@ -1,5 +1,5 @@
 <x-layout :title="$definition['title']">
-    <h1 class="mb-3">Libraries</h1><x-library-nav/>
+    <x-page-head eyebrow="Lists and prices" title="Catalog"/><x-library-nav/>
     @foreach ($suggestions as $key => $values)<datalist id="list-{{ $key }}">@foreach ($values as $value)<option value="{{ $value }}">@endforeach</datalist>@endforeach
     <section class="card"><div class="card-head"><div><h2>{{ $definition['title'] }}</h2><p class="hint">{{ $definition['hint'] }}</p></div><form class="flex gap-2">
         @if ($library === 'options')<select name="group" class="input w-48" data-submit aria-label="List"><option value="">All lists</option>@foreach ($definition['fields']['group']['options'] as $key => $label)<option value="{{ $key }}" @selected(request('group') === $key)>{{ $label }}</option>@endforeach</select>@endif

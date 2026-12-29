@@ -8,7 +8,9 @@
     },
     "devDependencies": {
         "@alpinejs/collapse": "^3.17.6",
-        "@fontsource-variable/inter": "^6.0.1",
+        "@fontsource-variable/bricolage-grotesque": "^6.0.2",
+        "@fontsource-variable/jetbrains-mono": "^6.0.1",
+        "@fontsource-variable/public-sans": "^6.0.1",
         "@tailwindcss/vite": "^4.0.0",
         "alpinejs": "^3.17.6",
         "concurrently": "^10.0.3",

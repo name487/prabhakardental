@@ -4,10 +4,10 @@
     @php($queue = $visits->whereIn('status', [\App\Enums\VisitStatus::InConsultation, \App\Enums\VisitStatus::Waiting])->sortBy(fn ($v) => $v->status->value === 'in_consultation' ? 0 : $v->token_number))
     @forelse ($queue as $visit)
         <div class="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-slate-100 px-5 py-3.5 last:border-0">
-            <span class="w-8 text-xl font-semibold tabular-nums">{{ $visit->token_number }}</span>
+            <span class="w-8 font-display text-xl font-semibold tabular-nums">{{ $visit->token_number }}</span>
             <div class="min-w-48 flex-1">
                 <a class="link" href="{{ route('patients.show', $visit->patient) }}">{{ $visit->patient->name }}</a>
-                <p class="hint">{{ $visit->patient->patient_code }} · {{ $visit->patient->ageGender() }}@if ($visit->complaint) · {{ $visit->complaint }}@endif</p>
+                <p class="hint"><span class="code">{{ $visit->patient->patient_code }}</span> · {{ $visit->patient->ageGender() }}@if ($visit->complaint) · {{ $visit->complaint }}@endif</p>
             </div>
             <div class="flex min-w-40 flex-wrap gap-1.5">
                 @foreach ($visit->patient->latestHistory?->allergyNames() ?? [] as $allergy)<x-badge tone="red">Allergy: {{ $allergy }}</x-badge>@endforeach
@@ -35,8 +35,8 @@
             <thead><tr><th>Time</th><th>Patient</th><th>Mobile</th><th>Type</th><th>Dental complaint</th><th>Scheduled treatment</th><th>Status</th></tr></thead>
             <tbody>@foreach ($appointments as $a)
                 <tr>
-                    <td class="font-semibold whitespace-nowrap tabular-nums">{{ $a->starts_at->format('h:i A') }}</td>
-                    <td><a class="link" href="{{ $a->visit?->consultation ? route('consultations.show', $a->visit->consultation) : route('patients.show', $a->patient) }}">{{ $a->patient->name }}</a><div class="hint">{{ $a->patient->patient_code }}</div></td>
+                    <td class="code font-semibold whitespace-nowrap">{{ $a->starts_at->format('h:i A') }}</td>
+                    <td><a class="link" href="{{ $a->visit?->consultation ? route('consultations.show', $a->visit->consultation) : route('patients.show', $a->patient) }}">{{ $a->patient->name }}</a><div class="hint code">{{ $a->patient->patient_code }}</div></td>
                     <td class="tabular-nums">{{ $a->patient->mobile }}</td><td><x-badge :status="$a->type"/></td>
                     <td>{{ $a->complaint ?: '–' }}</td><td>{{ $a->treatment?->name ?? '–' }}</td><td><x-badge :status="$a->status"/></td>
                 </tr>

@@ -1,50 +1,140 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/inter';
+@import '@fontsource-variable/public-sans';
+@import '@fontsource-variable/bricolage-grotesque';
+@import '@fontsource-variable/jetbrains-mono';
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../views';
 @source '../js';
 
+/* One set of names, two sets of values: the dark values below replace these when the device asks for dark. */
 @theme {
-    --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
-    --color-brand-50: #eefaf8;
-    --color-brand-100: #d2f1ec;
-    --color-brand-200: #a8e2da;
-    --color-brand-500: #14958a;
-    --color-brand-600: #0f766e;
-    --color-brand-700: #0c5f59;
-    --color-brand-800: #0b4c48;
-    --color-brand-900: #0a3a38;
+    --font-sans: 'Public Sans Variable', ui-sans-serif, system-ui, sans-serif;
+    --font-display: 'Bricolage Grotesque Variable', 'Public Sans Variable', sans-serif;
+    --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+    --radius-lg: 0.5625rem;
+    --radius-xl: 0.75rem;
+    --color-white: #ffffff;
+    --color-slate-50: #f4f8f8;
+    --color-slate-100: #e8efef;
+    --color-slate-200: #d2dddd;
+    --color-slate-300: #c0cfcf;
+    --color-slate-400: #7d9294;
+    --color-slate-500: #5a7174;
+    --color-slate-600: #4a6164;
+    --color-slate-700: #30494c;
+    --color-slate-800: #1e3639;
+    --color-slate-900: #13292b;
+    --color-brand-50: #ecf6f6;
+    --color-brand-100: #d9eeed;
+    --color-brand-200: #b5dcda;
+    --color-brand-500: #2c8a8f;
+    --color-brand-600: #0d6a6f;
+    --color-brand-700: #0a575b;
+    --color-brand-800: #08484c;
+    --color-red-50: #fbeceb;
+    --color-red-100: #fadfdc;
+    --color-red-200: #f0bfba;
+    --color-red-300: #e39c95;
+    --color-red-700: #b0281f;
+    --color-red-800: #9a2119;
+    --color-red-900: #7d1a13;
+    --color-amber-50: #fdf4ea;
+    --color-amber-100: #fbebdb;
+    --color-amber-300: #e9bd8c;
+    --color-amber-500: #d97f1f;
+    --color-amber-700: #a8560e;
+    --color-amber-900: #7c3f09;
+    --color-emerald-50: #ecf7f0;
+    --color-emerald-100: #dff1e5;
+    --color-emerald-200: #b4dcc2;
+    --color-emerald-500: #3f9c66;
+    --color-emerald-800: #226140;
+    --color-emerald-900: #1b4f34;
+    --color-blue-100: #dfe9f6;
+    --color-blue-500: #3f7fc4;
+    --color-blue-800: #23507f;
+    --color-violet-100: #ebe5f6;
+    --color-violet-500: #8261c4;
+    --color-violet-800: #553a8c;
+}
+
+@layer theme {
+    @media (prefers-color-scheme: dark) {
+        :root {
+            color-scheme: dark;
+            --color-white: #142123;
+            --color-slate-50: #182729;
+            --color-slate-100: #1e3032;
+            --color-slate-200: #293d3f;
+            --color-slate-300: #3a5254;
+            --color-slate-400: #7f9698;
+            --color-slate-500: #93a9ab;
+            --color-slate-600: #a7babc;
+            --color-slate-700: #c3d3d4;
+            --color-slate-800: #d5e2e2;
+            --color-slate-900: #e2eded;
+            --color-brand-50: #173233;
+            --color-brand-100: #173b3c;
+            --color-brand-200: #245254;
+            --color-brand-500: #53b9b9;
+            --color-brand-600: #53b9b9;
+            --color-brand-700: #74cbcb;
+            --color-brand-800: #92d9d9;
+            --color-red-50: #331b18;
+            --color-red-100: #3d1b18;
+            --color-red-200: #5c2a25;
+            --color-red-300: #7a3a33;
+            --color-red-700: #f08a80;
+            --color-red-800: #f4a29a;
+            --color-red-900: #f8bfb9;
+            --color-amber-50: #302313;
+            --color-amber-100: #3a2814;
+            --color-amber-300: #6d4a22;
+            --color-amber-700: #e5a266;
+            --color-amber-900: #efbd90;
+            --color-emerald-50: #152c20;
+            --color-emerald-100: #163323;
+            --color-emerald-200: #265139;
+            --color-emerald-800: #6cc892;
+            --color-emerald-900: #97d9b3;
+            --color-blue-100: #1a2f45;
+            --color-blue-800: #8fbcec;
+            --color-violet-100: #2c2342;
+            --color-violet-800: #bfa6ee;
+        }
+    }
 }
 
 @layer base {
+    .grid > * { min-width: 0; }
     [x-cloak] { display: none !important; }
-    body { @apply bg-slate-100 text-slate-800 antialiased; }
+    body { @apply bg-[#f2f6f6] text-[15px] leading-normal text-slate-800 antialiased dark:bg-[#0d1617]; }
     button, [role='button'], summary, select, label:has(input[type='checkbox'], input[type='radio']) { cursor: pointer; }
     :focus-visible { @apply outline-2 outline-offset-2 outline-brand-600; }
-    dialog { @apply m-auto w-full max-w-lg rounded-xl bg-white p-0 shadow-2xl backdrop:bg-slate-900/50; }
-    h1 { @apply text-2xl font-semibold tracking-tight text-slate-900; }
-    h2 { @apply text-base font-semibold text-slate-900; }
+    dialog { @apply m-auto w-full max-w-lg rounded-[14px] border border-slate-200 bg-white p-0 text-slate-800 shadow-2xl backdrop:bg-[#0a1819]/55; }
+    h1 { @apply font-display text-[1.75rem] leading-tight font-semibold tracking-tight text-slate-900; }
+    h2 { @apply font-display text-[1.05rem] font-semibold text-slate-900; }
 }
 
 @layer components {
-    .btn { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50; }
+    .btn { @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50; }
     .btn-primary { @apply bg-brand-600 text-white hover:bg-brand-700; }
     .btn-secondary { @apply border border-slate-300 bg-white text-slate-700 hover:bg-slate-50; }
     .btn-danger { @apply border border-red-200 bg-white text-red-700 hover:bg-red-50; }
-    .btn-sm { @apply min-h-9 px-3 py-1 text-[13px]; }
-    .card { @apply rounded-xl border border-slate-200 bg-white; }
+    .btn-sm { @apply min-h-9 rounded-[7px] px-3 py-1 text-[13px]; }
+    .card { @apply rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_#13292b0f,0_8px_24px_#13292b0a]; }
     .card-head { @apply flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3.5; }
-    .input { @apply block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-600 focus:ring-1 focus:ring-brand-600 focus:outline-none disabled:bg-slate-100 disabled:text-slate-500; }
+    .input { @apply block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-600 focus:ring-3 focus:ring-brand-100 focus:outline-none disabled:bg-slate-100 disabled:text-slate-500; }
     .input-sm { @apply min-h-9 px-2 py-1 text-[13px]; }
     .label { @apply mb-1 block text-[13px] font-medium text-slate-700; }
     .hint { @apply text-[13px] text-slate-500; }
     .link { @apply font-medium text-brand-700 hover:underline; }
     .table { @apply w-full text-left text-sm; }
-    .table th { @apply border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-[13px] font-medium whitespace-nowrap text-slate-600; }
+    .table th { @apply border-b border-slate-200 px-4 py-2.5 text-[0.72rem] font-semibold tracking-wider whitespace-nowrap text-slate-500 uppercase; }
     .table td { @apply border-b border-slate-100 px-4 py-3 align-middle; }
     .table tbody tr:last-child td { @apply border-b-0; }
-    .chip { @apply inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-left text-[13px] font-medium text-slate-700 transition-colors hover:border-brand-500 hover:bg-brand-50 disabled:opacity-50; }
+    .chip { @apply inline-flex min-h-9 items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 py-1.5 text-left text-[13px] font-medium text-slate-700 transition-colors hover:border-brand-500 hover:bg-brand-50 disabled:opacity-50; }
     .chip-on { @apply border-brand-600 bg-brand-600 text-white hover:bg-brand-700; }
     .badge { @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap; }
     .tone-teal { @apply bg-brand-100 text-brand-800; }
@@ -58,13 +148,39 @@
     .tick input { @apply size-4.5 shrink-0 accent-brand-600; }
     .tab { @apply inline-flex min-h-11 items-center gap-2 border-b-2 border-transparent px-4 py-2 text-sm font-medium whitespace-nowrap text-slate-600 hover:text-slate-900; }
     .tab-on { @apply border-brand-600 text-brand-700; }
-    .nav-item { @apply flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium text-brand-100 hover:bg-brand-800 hover:text-white; }
-    .nav-on { @apply bg-brand-700 text-white; }
+    .eyebrow { @apply mb-1 text-[0.72rem] font-semibold tracking-[0.08em] text-slate-500 uppercase; }
+    .code { @apply font-mono text-[0.82em] tracking-tight; }
+    .nav-item { @apply inline-flex min-h-10 items-center rounded-lg px-3 text-sm font-medium whitespace-nowrap text-slate-600 hover:bg-slate-100 hover:text-slate-900; }
+    .nav-on { @apply bg-brand-100 text-brand-700 hover:bg-brand-100 hover:text-brand-700; }
+    .menu-item { @apply flex min-h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm text-slate-700 hover:bg-slate-100; }
+    .segmented { @apply inline-flex max-w-full gap-0.5 overflow-x-auto rounded-lg border border-slate-200 bg-slate-100 p-0.5; }
+    .segment { @apply inline-flex min-h-9 items-center gap-1.5 rounded-[7px] px-3 text-[13px] font-medium whitespace-nowrap text-slate-600 hover:text-slate-900; }
+    .segment-on { @apply bg-white text-brand-700 shadow-sm; }
+    .avatar { @apply inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-100 text-xs font-semibold text-brand-700; }
+    .avatar-lg { @apply size-13 text-base; }
+    .round { @apply inline-flex size-10 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 hover:border-brand-500 hover:text-brand-700; }
+    .steps { @apply mb-5 flex gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-1.5; }
+    .step { @apply flex min-h-11 flex-1 items-center gap-2 rounded-lg px-2.5 text-left text-[13px] font-medium whitespace-nowrap text-slate-500; }
+    a.step, button.step { @apply hover:bg-slate-100 hover:text-slate-900; }
+    .step-dot { @apply inline-flex size-6 shrink-0 items-center justify-center rounded-full border border-slate-300 text-xs font-semibold; }
+    .step-done .step-dot { @apply border-transparent bg-emerald-100 text-emerald-800; }
+    .step-on { @apply bg-brand-100 text-brand-700 hover:bg-brand-100 hover:text-brand-700; }
+    .step-on .step-dot { @apply border-brand-600 bg-brand-600 text-white; }
+    .decision { @apply flex w-full items-start gap-3.5 rounded-xl border border-slate-200 bg-white p-5 text-left transition-colors hover:border-brand-500 hover:bg-brand-50; }
+    .decision-on { @apply border-brand-600 bg-brand-50; }
+    .load { @apply h-1 overflow-hidden rounded-full bg-slate-100; }
+    .load > span { @apply block h-full rounded-full bg-brand-500; }
+    .paper { @apply rounded-lg border border-slate-200 bg-[#fff] text-[#13292b]; }
     .tooth { @apply relative flex flex-col items-center rounded-lg border-2 border-transparent px-0.5 py-1 hover:bg-brand-50; }
     .tooth-on { @apply border-brand-600 bg-brand-100; }
 }
 
 @media print {
-    aside, .no-print { display: none !important; }
+    header, .steps, .no-print { display: none !important; }
     body { background: white; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .rise { animation: rise 0.18s ease-out; }
+    @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
 }

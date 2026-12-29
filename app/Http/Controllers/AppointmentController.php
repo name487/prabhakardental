@@ -24,7 +24,7 @@ class AppointmentController extends Controller
 
     public function index(Request $request): View
     {
-        $request->validate(['date' => ['nullable', 'date_format:Y-m-d'], 'view' => ['nullable', Rule::in(['day', 'week', 'month'])], 'treatment' => ['nullable', 'integer']]);
+        $request->validate(['date' => ['nullable', 'date_format:Y-m-d'], 'view' => ['nullable', Rule::in(['day', 'week', 'month'])], 'treatment' => ['nullable', 'integer'], 'show' => ['nullable', Rule::in(['follow_up', 'new'])]]);
         $view = $request->input('view', 'day');
         $date = Carbon::parse($request->input('date', today()->toDateString()));
         [$from, $to] = match ($view) {
@@ -33,6 +33,7 @@ class AppointmentController extends Controller
             'month' => [$date->copy()->startOfMonth()->startOfWeek(), $date->copy()->endOfMonth()->endOfWeek()],
         };
 
+        $show = $request->input('show');
         $days = [];
         for ($day = $from->copy()->startOfDay(); $day <= $to; $day->addDay()) {
             $days[] = $day->copy();
@@ -43,6 +44,7 @@ class AppointmentController extends Controller
             'byDay' => Appointment::query()->with(['patient', 'treatment'])
                 ->where('starts_at', '>=', $from->copy()->startOfDay())->where('starts_at', '<=', $to->copy()->endOfDay())
                 ->when($request->integer('treatment'), fn ($query, $id) => $query->where('treatment_id', $id))
+                ->when($show, fn ($query, $type) => $query->where('type', $type))
                 ->orderBy('starts_at')->get()->groupBy(fn (Appointment $a) => $a->starts_at->toDateString()),
             'slots' => $view === 'day' ? $this->appointments->slots($date) : [],
             'treatments' => Treatment::query()->active()->orderBy('name')->get(['id', 'name', 'color']),
@@ -70,7 +72,9 @@ class AppointmentController extends Controller
         ], ['patient_id.required' => 'Choose a patient.']);
         $appointment = $this->appointments->book($data, $request->user());
 
-        return redirect()->route('appointments.index', ['date' => $appointment->starts_at->toDateString()])
+        $consultation = $request->integer('consultation') ? $appointment->patient->consultations()->find($request->integer('consultation')) : null;
+
+        return redirect()->to($consultation && $request->user()->can('clinical.manage') ? route('consultations.show', $consultation).'#followup' : route('appointments.index', ['date' => $appointment->starts_at->toDateString()]))
             ->with('status', 'Booked '.$appointment->patient->name.' for '.$appointment->starts_at->format('d M Y, h:i A').'.');
     }
 

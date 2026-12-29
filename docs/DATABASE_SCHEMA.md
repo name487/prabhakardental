@@ -284,6 +284,8 @@ Unique: patient_code
 | `notes` | text | yes | encrypted |
 | `recorded_by` | bigint(20) unsigned |  | → `users` |
 | `created_at` | timestamp |  |  |
+| `sensitivities` | text | yes | encrypted |
+| `allergy_notes` | text | yes | encrypted |
 
 ### `medical_condition_medical_history`
 
@@ -367,6 +369,8 @@ Unique: appointment_id; visit_date + token_number
 | `notes` | text | yes | encrypted |
 | `recorded_by` | bigint(20) unsigned |  | → `users` |
 | `created_at` | timestamp |  |  |
+| `blood_sugar` | smallint(5) unsigned | yes | mg/dL |
+| `height` | decimal(5,1) | yes | cm |
 
 ### `follow_ups`
 
@@ -422,6 +426,7 @@ Unique: appointment_id; visit_date + token_number
 | `completed_at` | datetime | yes |  |
 | `created_at` | timestamp | yes |  |
 | `updated_at` | timestamp | yes |  |
+| `treatment_plan` | text | yes | encrypted |
 
 Unique: visit_id
 
@@ -532,6 +537,8 @@ Unique: patient_treatment_id + session_number
 | `approved_by` | bigint(20) unsigned | yes | → `users` |
 | `created_at` | timestamp | yes |  |
 | `updated_at` | timestamp | yes |  |
+| `allergy_text` | text | yes | encrypted, as at approval |
+| `treatment_text` | text | yes | encrypted, as at approval |
 
 Unique: consultation_id + version; prescription_number
 
@@ -587,6 +594,7 @@ Unique: invoice_number
 | `patient_treatment_id` | bigint(20) unsigned | yes | → `patient_treatments` |
 | `description` | varchar(255) |  |  |
 | `amount` | decimal(12,2) |  |  |
+| `treatment_id` | bigint(20) unsigned | yes | → `treatments`; set when billed from the price list |
 
 ### `payments`
 

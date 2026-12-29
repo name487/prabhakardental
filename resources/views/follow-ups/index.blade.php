@@ -1,5 +1,5 @@
 <x-layout title="Follow-ups">
-    <h1 class="mb-5">Follow-ups</h1>
+    <x-page-head eyebrow="Recall" title="Follow-ups"/>
     <section class="card">
         <nav class="flex overflow-x-auto border-b border-slate-100 px-2">@foreach ($tabs as $key => $label)<a href="{{ route('follow-ups.index', ['tab' => $key]) }}" class="tab {{ $tab === $key ? 'tab-on' : '' }}" @if ($tab === $key) aria-current="page" @endif>{{ $label }}<span class="badge {{ $key === 'overdue' && $counts[$key] ? 'tone-red' : 'tone-gray' }}">{{ $counts[$key] }}</span></a>@endforeach</nav>
         @if ($sessions)

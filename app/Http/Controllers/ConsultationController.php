@@ -14,6 +14,7 @@ use App\Models\PatientDiagnosis;
 use App\Models\PatientTreatment;
 use App\Models\Prescription;
 use App\Models\PrescriptionTemplate;
+use App\Models\Setting;
 use App\Models\ToothCondition;
 use App\Models\ToothRecord;
 use App\Models\Treatment;
@@ -39,12 +40,13 @@ class ConsultationController extends Controller
         AuditLog::record('viewed', 'Consultation opened', $consultation, $patient->id);
 
         return view('consultations.show', [
-            'consultation' => $consultation->load(['visit', 'addenda.recorder']),
+            'consultation' => $consultation->load(['visit.invoices', 'addenda.recorder', 'followUp.appointment', 'doctor']),
             'patient' => $patient,
             'past' => $patient->consultations()->with(['diagnoses', 'prescriptions' => fn ($q) => $q->with('items')->where('status', PrescriptionStatus::Approved)])
                 ->whereKeyNot($consultation->id)->latest('id')->get(),
             'invoices' => $patient->invoices()->latest('id')->limit(10)->get(),
             'appointments' => $patient->appointments()->with('treatment')->where('starts_at', '>=', now())->orderBy('starts_at')->get(),
+            'booking' => ['treatments' => Treatment::query()->active()->orderBy('name')->get(['id', 'name', 'duration_minutes']), 'slotMinutes' => Setting::int('slot_minutes')],
             'config' => [
                 'base' => route('consultations.show', $consultation),
                 'state' => $this->state($consultation),
@@ -73,6 +75,7 @@ class ConsultationController extends Controller
         $consultation->update($request->validate([
             'complaint' => ['nullable', 'string', 'max:2000'],
             'findings' => ['nullable', 'string', 'max:5000'],
+            'treatment_plan' => ['nullable', 'string', 'max:3000'],
             'notes' => ['nullable', 'string', 'max:5000'],
             'follow_up_date' => ['nullable', 'date', 'after:today'],
             'follow_up_reason' => ['nullable', 'string', 'max:200'],
@@ -234,7 +237,7 @@ class ConsultationController extends Controller
         return [
             'draft' => $consultation->isDraft(),
             'details' => [
-                'complaint' => $consultation->complaint, 'findings' => $consultation->findings, 'notes' => $consultation->notes,
+                'complaint' => $consultation->complaint, 'findings' => $consultation->findings, 'treatment_plan' => $consultation->treatment_plan, 'notes' => $consultation->notes,
                 'follow_up_date' => $consultation->follow_up_date?->toDateString(), 'follow_up_reason' => $consultation->follow_up_reason,
             ],
             'diagnoses' => $diagnoses->where('consultation_id', $consultation->id)->sortBy('id')->map(fn (PatientDiagnosis $d) => [

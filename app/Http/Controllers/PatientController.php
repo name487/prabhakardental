@@ -4,14 +4,18 @@ namespace App\Http\Controllers;
 
 use App\Enums\ConsentPurpose;
 use App\Enums\VisitStatus;
+use App\Enums\VisitType;
 use App\Http\Requests\PatientRequest;
+use App\Http\Requests\VitalSignRequest;
 use App\Models\AuditLog;
+use App\Models\LookupOption;
 use App\Models\MedicalCondition;
 use App\Models\Patient;
 use App\Models\Setting;
 use App\Services\PatientService;
 use App\Services\PrescriptionService;
 use App\Services\TimelineService;
+use App\Services\VisitService;
 use App\Support\Mobile;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
@@ -33,6 +37,7 @@ class PatientController extends Controller
         return view('patients.index', [
             'patients' => Patient::query()->search($request->string('q'))
                 ->when($archived, fn ($query) => $query->whereNotNull('archived_at'), fn ($query) => $query->whereNull('archived_at'))
+                ->with('latestHistory.conditions')
                 ->withMax(['visits' => fn ($query) => $query->where('status', '!=', VisitStatus::Cancelled)], 'visit_date')
                 ->latest('id')->paginate(25)->withQueryString(),
             'archived' => $archived,
@@ -62,12 +67,14 @@ class PatientController extends Controller
         ]));
     }
 
-    public function create(): View
+    public function create(Request $request): View
     {
-        return view('patients.form', ['patient' => null, 'conditions' => MedicalCondition::query()->active()->orderBy('sort_order')->get()]);
+        return view('patients.form', ['patient' => null, 'forVisit' => $request->boolean('visit') || old('visit_type') !== null,
+            'complaints' => LookupOption::query()->active()->where('group', 'complaint')->orderBy('sort_order')->pluck('value'),
+            'conditions' => MedicalCondition::query()->active()->orderBy('sort_order')->get()]);
     }
 
-    public function store(PatientRequest $request): RedirectResponse
+    public function store(PatientRequest $request, VisitService $visits): RedirectResponse
     {
         $data = $request->validated();
 
@@ -80,7 +87,8 @@ class PatientController extends Controller
             }
         }
 
-        $patient = DB::transaction(function () use ($data, $request): Patient {
+        $visit = null;
+        $patient = DB::transaction(function () use ($data, $request, $visits, &$visit): Patient {
             $patient = $this->patients->register($data, $request->user());
             foreach ([[ConsentPurpose::DataProcessing, 'consent_data'], [ConsentPurpose::Treatment, 'consent_treatment'], [ConsentPurpose::Whatsapp, 'consent_whatsapp']] as [$purpose, $field]) {
                 if ($request->boolean($field)) {
@@ -93,8 +101,18 @@ class PatientController extends Controller
                 }
             }
 
+            if ($request->filled('visit_type')) {
+                $visit = $visits->checkIn($patient, $request->user(), VisitType::from($data['visit_type']), $data['complaint'] ?? null);
+            }
+            $this->patients->recordVitals($patient, $data, $request->user(), $visit);
+
             return $patient;
         });
+
+        if ($visit) {
+            return redirect()->route('invoices.create', [$patient, 'visit' => $visit->id])
+                ->with('status', "{$patient->name} registered as {$patient->patient_code}. Token {$visit->token_number}.");
+        }
 
         return redirect()->route('patients.show', $patient)->with('status', "{$patient->name} registered as {$patient->patient_code}.");
     }
@@ -109,12 +127,14 @@ class PatientController extends Controller
             'patient' => $patient,
             'clinical' => $clinical,
             'todayVisit' => $patient->visits()->whereDate('visit_date', today())->where('status', '!=', VisitStatus::Cancelled)->latest('id')->first(),
+            'visits' => $patient->visits()->with(['invoices', 'vitals'])->where('status', '!=', VisitStatus::Cancelled)->latest('visit_date')->latest('id')->limit(30)->get(),
+            'outstanding' => $patient->outstandingBalance(),
             'appointments' => $patient->appointments()->with('treatment')->latest('starts_at')->limit(10)->get(),
             'followUps' => $patient->followUps()->latest('due_date')->limit(10)->get(),
             'invoices' => $patient->invoices()->latest('id')->limit(10)->get(),
             'vitals' => $patient->vitalSigns()->with('recorder')->latest('id')->limit(10)->get(),
             'histories' => $patient->medicalHistories()->with(['conditions', 'recorder'])->latest('id')->limit(10)->get(),
-            'consultations' => $clinical ? $patient->consultations()->with(['diagnoses'])->latest('id')->get() : collect(),
+            'consultations' => $clinical ? $patient->consultations()->with(['diagnoses', 'treatments.teeth', 'prescriptions' => fn ($q) => $q->with('items')->whereNotNull('approved_at')])->latest('id')->get() : collect(),
             'treatments' => $clinical ? $patient->treatments()->with(['teeth', 'sessions'])->latest('id')->get() : collect(),
             'prescriptions' => $request->user()->can('prescriptions.print') ? $patient->prescriptions()->with('items')->whereNotNull('approved_at')->latest('id')->get() : collect(),
             'conditions' => MedicalCondition::query()->active()->orderBy('sort_order')->get(),
@@ -123,7 +143,7 @@ class PatientController extends Controller
 
     public function edit(Patient $patient): View
     {
-        return view('patients.form', ['patient' => $patient, 'conditions' => collect()]);
+        return view('patients.form', ['patient' => $patient, 'forVisit' => false, 'conditions' => collect()]);
     }
 
     public function update(PatientRequest $request, Patient $patient): RedirectResponse
@@ -178,22 +198,12 @@ class PatientController extends Controller
         return back()->with('status', 'Medical history saved. Earlier versions are kept.');
     }
 
-    public function storeVitals(Request $request, Patient $patient): RedirectResponse
+    public function storeVitals(VitalSignRequest $request, Patient $patient): RedirectResponse
     {
-        $data = $request->validate([
-            'systolic' => ['nullable', 'required_with:diastolic', 'integer', 'between:50,300'],
-            'diastolic' => ['nullable', 'required_with:systolic', 'integer', 'between:20,200', 'lt:systolic'],
-            'pulse' => ['nullable', 'integer', 'between:20,250'],
-            'temperature' => ['nullable', 'numeric', 'between:85,115'],
-            'oxygen_saturation' => ['nullable', 'integer', 'between:50,100'],
-            'weight' => ['nullable', 'numeric', 'between:1,400'],
-            'notes' => ['nullable', 'string', 'max:500'],
-        ]);
-        if (array_filter($data) === []) {
+        $visit = $patient->visits()->whereDate('visit_date', today())->where('status', '!=', VisitStatus::Cancelled)->latest('id')->first();
+        if (! $this->patients->recordVitals($patient, $request->validated(), $request->user(), $visit)) {
             return back()->withErrors(['systolic' => 'Enter at least one reading.']);
         }
-        $visit = $patient->visits()->whereDate('visit_date', today())->where('status', '!=', VisitStatus::Cancelled)->latest('id')->first();
-        $patient->vitalSigns()->create([...$data, 'visit_id' => $visit?->id, 'recorded_by' => $request->user()->id]);
 
         return back()->with('status', 'Vital signs saved.');
     }

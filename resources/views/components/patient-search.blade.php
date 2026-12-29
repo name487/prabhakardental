@@ -1,5 +1,5 @@
-@props(['pick' => false, 'selected' => null, 'name' => 'patient_id'])
-<div class="relative" x-data="patientSearch('{{ route('patients.search') }}', { pick: @js($pick), selected: @js($selected) })" @click.outside="open = false">
+@props(['pick' => false, 'visit' => false, 'selected' => null, 'name' => 'patient_id'])
+<div class="relative" x-data="patientSearch('{{ route('patients.search') }}', { pick: @js($pick), visit: @js($visit ? route('visits.create') : null), selected: @js($selected) })" @click.outside="open = false">
     @if ($pick)
         <input type="hidden" name="{{ $name }}" :value="selected?.id ?? ''">
         <div x-show="selected" x-cloak class="flex min-h-11 items-center justify-between rounded-lg border border-brand-600 bg-brand-50 px-3 text-sm">
@@ -20,6 +20,6 @@
             </button>
         </template>
         <p x-show="searched && !results.length" class="px-4 py-3 text-sm text-slate-500">No matching patient.
-            @can('patients.manage')<a href="{{ route('patients.create') }}" class="link">Register a new patient</a>@endcan</p>
+            @can('patients.manage')<a href="{{ route('patients.create', $visit ? ['visit' => 1] : []) }}" class="link">Register a new patient</a>@endcan</p>
     </div>
 </div>

@@ -20,6 +20,7 @@ class VitalSign extends Model
             'notes' => 'encrypted',
             'temperature' => 'decimal:1',
             'weight' => 'decimal:1',
+            'height' => 'decimal:1',
         ];
     }
 
@@ -39,6 +40,17 @@ class VitalSign extends Model
     public function recorder(): BelongsTo
     {
         return $this->belongsTo(User::class, 'recorded_by');
+    }
+
+    /** All readings on one line. */
+    public function summary(): string
+    {
+        return collect([
+            $this->bloodPressure() ? "BP {$this->bloodPressure()} mmHg" : null, $this->pulse ? "Pulse {$this->pulse}/min" : null,
+            $this->temperature ? "Temp {$this->temperature} °F" : null, $this->oxygen_saturation ? "SpO₂ {$this->oxygen_saturation}%" : null,
+            $this->blood_sugar ? "Sugar {$this->blood_sugar} mg/dL" : null, $this->weight ? "Weight {$this->weight} kg" : null,
+            $this->height ? "Height {$this->height} cm" : null,
+        ])->filter()->implode(' · ');
     }
 
     public function bloodPressure(): ?string

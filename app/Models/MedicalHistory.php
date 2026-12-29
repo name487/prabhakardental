@@ -21,6 +21,8 @@ class MedicalHistory extends Model
         return [
             'other_conditions' => 'encrypted',
             'other_allergies' => 'encrypted',
+            'allergy_notes' => 'encrypted',
+            'sensitivities' => 'encrypted',
             'current_medicines' => 'encrypted',
             'previous_medical_history' => 'encrypted',
             'previous_dental_history' => 'encrypted',
@@ -58,6 +60,12 @@ class MedicalHistory extends Model
     {
         return $this->conditions->where('type', 'condition')->pluck('name')
             ->merge($this->splitList($this->other_conditions))->values();
+    }
+
+    /** @return list<string> */
+    public function sensitivityNames(): array
+    {
+        return $this->splitList($this->sensitivities);
     }
 
     /** @return list<string> */

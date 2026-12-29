@@ -31,7 +31,7 @@ enum Role: string
             ],
             self::Doctor => [
                 'patients.view', 'patients.manage', 'vitals.manage', 'appointments.manage', 'followups.manage',
-                'billing.view', 'clinical.view', 'clinical.manage', 'libraries.clinical', 'doctor.dashboard',
+                'billing.view', 'billing.manage', 'clinical.view', 'clinical.manage', 'libraries.clinical', 'doctor.dashboard',
             ],
             self::Admin => [
                 'patients.view', 'patients.archive', 'billing.view', 'billing.void', 'libraries.clinical',

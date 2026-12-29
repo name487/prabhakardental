@@ -1,92 +1,74 @@
 @props(['title', 'wide' => false])
 @php
     $user = auth()->user();
-    $nav = [
-        ['Workspace', [
-            ['doctor.dashboard', 'Doctor dashboard', 'doctor.dashboard', 'doctor.dashboard', 'stethoscope'],
-            ['reception.dashboard', 'Reception', 'reception.dashboard', 'reception.dashboard', 'home'],
-            ['patients.manage', 'New patient', 'patients.create', 'patients.create', 'plus'],
-            ['patients.view', 'Patients', 'patients.index', ['patients.index', 'patients.show', 'patients.edit', 'patients.timeline'], 'users'],
-            ['appointments.manage', 'Calendar', 'appointments.index', 'appointments.*', 'calendar'],
-            ['followups.manage', 'Follow-ups', 'follow-ups.index', 'follow-ups.*', 'bell'],
-            ['billing.view', 'Billing', 'invoices.index', 'invoices.*', 'receipt'],
-        ]],
-        ['Administration', [
-            ['reports.view', 'Reports', 'reports.index', 'reports.*', 'chart'],
-            ['libraries.clinical', 'Libraries', ['libraries.index', 'diagnoses'], ['libraries.*', 'templates.*'], 'book'],
-            ['users.manage', 'Users', 'users.index', 'users.*', 'key'],
-            ['settings.manage', 'Clinic settings', 'settings.edit', ['settings.*', 'messages.*'], 'settings'],
-            ['audit.view', 'Audit log', 'audit.index', 'audit.*', 'shield'],
-            ['backups.manage', 'Backups', 'backups.index', 'backups.*', 'database'],
-        ]],
-    ];
+    $clinic = \App\Models\Setting::get('clinic_name');
+    $doctor = \App\Models\User::clinicDoctor();
+    $allowed = fn (array $items) => array_filter($items, fn ($item) => $user->can($item[0]));
+    $nav = $allowed([
+        [$user->can('doctor.dashboard') ? 'doctor.dashboard' : 'reception.dashboard', 'Today', 'home', ['doctor.dashboard', 'reception.dashboard']],
+        ['appointments.manage', 'New visit', 'visits.create', ['visits.*', 'consultations.*', 'invoices.create']],
+        ['patients.view', 'Patients', 'patients.index', 'patients.*'],
+        ['appointments.manage', 'Calendar', 'appointments.index', 'appointments.*'],
+        ['followups.manage', 'Follow-ups', 'follow-ups.index', 'follow-ups.*'],
+        ['billing.view', 'Billing', 'invoices.index', ['invoices.index', 'invoices.show']],
+        ['libraries.clinical', 'Catalog', ['libraries.index', 'medicines'], ['libraries.*', 'templates.*']],
+        ['reports.view', 'Reports', 'reports.index', 'reports.*'],
+    ]);
+    $more = $allowed([
+        ['users.manage', 'Users', 'users.index', 'users.*', 'key'],
+        ['settings.manage', 'Clinic settings', 'settings.edit', ['settings.*', 'messages.*'], 'settings'],
+        ['audit.view', 'Audit log', 'audit.index', 'audit.*', 'shield'],
+        ['backups.manage', 'Backups', 'backups.index', 'backups.*', 'database'],
+    ]);
 @endphp
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>{{ $title }} · {{ \App\Models\Setting::get('clinic_name') }}</title>
+    <title>{{ $title }} · {{ $clinic }}</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body x-data="{ menu: false }">
-<div class="flex min-h-screen">
-    <div x-show="menu" x-cloak @click="menu = false" class="fixed inset-0 z-30 bg-slate-900/50 lg:hidden"></div>
-    <aside class="fixed inset-y-0 left-0 z-40 flex w-60 flex-col overflow-y-auto bg-brand-900 p-3 transition-transform lg:sticky lg:top-0 lg:h-screen lg:translate-x-0"
-        :class="menu ? 'translate-x-0' : '-translate-x-full'">
-        <a href="{{ route('home') }}" class="mb-4 flex items-center gap-3 px-2 py-2 text-white">
+<body>
+<header class="sticky top-0 z-30 border-b border-slate-200 bg-white">
+    <div class="mx-auto flex max-w-[88rem] flex-wrap items-center gap-x-4 px-4 lg:flex-nowrap lg:px-6">
+        <a href="{{ route('home') }}" class="flex min-w-0 items-center gap-3 py-2.5">
             @if ($logo = \App\Models\Setting::get('clinic_logo'))
-                <img src="{{ $logo }}" alt="" class="size-9 rounded-lg bg-white object-contain p-0.5">
+                <img src="{{ $logo }}" alt="" class="size-9 shrink-0 rounded-lg bg-[#fff] object-contain p-0.5">
             @else
-                <span class="flex size-9 items-center justify-center rounded-lg bg-brand-600"><x-icon name="tooth" class="size-5"/></span>
+                <span class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand-600 text-white"><x-icon name="tooth" class="size-5"/></span>
             @endif
-            <span class="text-sm leading-tight font-semibold">{{ \App\Models\Setting::get('clinic_name') }}</span>
+            <span class="min-w-0 leading-tight"><span class="block truncate font-display font-semibold text-slate-900">{{ $clinic }}</span>@if ($doctor)<span class="block truncate text-xs text-slate-500">{{ collect([$doctor->name, $doctor->qualifications])->filter()->implode(' · ') }}</span>@endif</span>
         </a>
-        <nav class="flex-1 space-y-5" aria-label="Main">
-            @foreach ($nav as [$heading, $items])
-                @php($items = array_filter($items, fn ($item) => $user->can($item[0])))
-                @if ($items)
-                    <div>
-                        <p class="mb-1 px-3 text-xs font-medium text-brand-200/70">{{ $heading }}</p>
-                        @foreach ($items as [, $label, $target, $match, $icon])
-                            @php($on = request()->routeIs($match))
-                            <a href="{{ is_array($target) ? route(...$target) : route($target) }}" class="nav-item {{ $on ? 'nav-on' : '' }}" @if ($on) aria-current="page" @endif>
-                                <x-icon :name="$icon" class="size-5 shrink-0"/>{{ $label }}
-                            </a>
-                        @endforeach
-                    </div>
-                @endif
+        <nav class="order-last -mx-1 flex w-full gap-0.5 overflow-x-auto pb-2 lg:order-none lg:mx-0 lg:ml-auto lg:w-auto lg:pb-0" aria-label="Main">
+            @foreach ($nav as [, $label, $target, $match])
+                @php($on = request()->routeIs('patients.create') && request()->boolean('visit') ? $target === 'visits.create' : request()->routeIs($match))
+                <a href="{{ is_array($target) ? route(...$target) : route($target) }}" class="nav-item {{ $on ? 'nav-on' : '' }}" @if ($on) aria-current="page" @endif>{{ $label }}</a>
             @endforeach
         </nav>
-        <div class="mt-4 border-t border-brand-800 pt-3">
-            <p class="px-3 text-sm font-medium text-white">{{ $user->name }}</p>
-            <p class="px-3 text-xs text-brand-200">{{ $user->role->label() }}{{ $user->is_admin && $user->role !== \App\Enums\Role::Admin ? ' + administrator' : '' }}</p>
-            <div class="mt-2 flex">
-                <a href="{{ route('password.edit') }}" class="nav-item flex-1">Password</a>
-                <form method="post" action="{{ route('logout') }}" class="flex-1">@csrf<button class="nav-item w-full">Sign out</button></form>
+        <div class="ml-auto flex shrink-0 items-center gap-2 lg:ml-0">
+            <span id="live-status"></span>
+            <div class="relative" x-data="{ open: false }" @click.outside="open = false" @keydown.escape="open = false">
+                <button type="button" class="avatar hover:bg-brand-200" @click="open = !open" :aria-expanded="open" aria-label="Account menu for {{ $user->name }}">{{ collect(explode(' ', str_replace('Dr. ', '', $user->name)))->filter()->take(2)->map(fn ($part) => mb_strtoupper(mb_substr($part, 0, 1)))->implode('') }}</button>
+                <div x-show="open" x-cloak class="rise absolute top-full right-0 z-50 mt-2 w-60 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl">
+                    <div class="px-3 py-2"><p class="text-sm font-semibold text-slate-900">{{ $user->name }}</p><p class="text-xs text-slate-500">{{ $user->role->label() }}{{ $user->is_admin && $user->role !== \App\Enums\Role::Admin ? ' + administrator' : '' }}</p></div>
+                    <div class="border-t border-slate-100 pt-1.5">
+                        @foreach ($more as [, $label, $target, $match, $icon])<a href="{{ route($target) }}" class="menu-item {{ request()->routeIs($match) ? 'nav-on' : '' }}"><x-icon :name="$icon" class="size-4.5"/>{{ $label }}</a>@endforeach
+                        <a href="{{ route('password.edit') }}" class="menu-item">Change password</a>
+                        <form method="post" action="{{ route('logout') }}">@csrf<button class="menu-item">Sign out</button></form>
+                    </div>
+                </div>
             </div>
         </div>
-    </aside>
-
-    <div class="flex min-w-0 flex-1 flex-col">
-        <header class="no-print sticky top-0 z-20 flex items-center gap-3 border-b border-slate-200 bg-white px-4 py-2.5 lg:px-6">
-            <button type="button" class="btn btn-secondary btn-sm lg:hidden" @click="menu = true" aria-label="Open menu"><x-icon name="menu" class="size-5"/></button>
-            @can('patients.view')
-                <div class="max-w-xl flex-1"><x-patient-search/></div>
-            @endcan
-            <div class="ml-auto flex items-center gap-3">
-                <span id="live-status"></span>
-                <span class="hidden text-sm text-slate-600 sm:block">{{ now()->format('D, d M Y') }}</span>
-            </div>
-        </header>
-        <main class="w-full flex-1 p-4 lg:p-6 {{ $wide ? '' : 'mx-auto max-w-7xl' }}">
-            <x-flash/>
-            {{ $slot }}
-        </main>
     </div>
-</div>
+</header>
+<main class="mx-auto w-full p-4 lg:p-6 {{ $wide ? 'max-w-[88rem]' : 'max-w-[75rem]' }}">
+    <x-flash/>
+    {{ $slot }}
+</main>
 <dialog id="idle-dialog" data-minutes="{{ \App\Models\Setting::get('session_timeout_minutes') }}" aria-labelledby="idle-title">
     <div class="p-6">
         <h2 id="idle-title">Are you still there?</h2>

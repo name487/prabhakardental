@@ -2,7 +2,7 @@
 @php($allergies = $history?->allergyNames() ?? collect())
 @php($alerts = $history?->conditions->where('type', 'condition') ?? collect())
 @if ($allergies->isNotEmpty())
-    <span class="inline-flex items-center gap-2 rounded-lg border border-red-300 bg-red-50 px-3 py-1.5 text-sm font-semibold text-red-800"><x-icon name="alert" class="size-4.5"/>Allergy: {{ $allergies->implode(', ') }}</span>
+    <span class="inline-flex items-center gap-1.5 rounded-full border border-red-300 bg-red-50 px-2.5 py-0.5 text-[13px] font-semibold text-red-800"><x-icon name="alert" class="size-4"/>Allergy: {{ $allergies->implode(', ') }}</span>
 @elseif (! $history)
     <x-badge tone="amber">Medical history not recorded</x-badge>
 @else

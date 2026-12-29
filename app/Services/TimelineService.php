@@ -28,12 +28,14 @@ class TimelineService
             $add($h->created_at, 'Medical history', 'Medical history recorded', collect([
                 'Conditions: '.($h->conditionNames()->implode(', ') ?: 'none recorded'),
                 'Allergies: '.($h->allergyNames()->implode(', ') ?: 'none recorded'),
+                $h->allergy_notes ? 'Reactions: '.$h->allergy_notes : null,
+                $h->sensitivities ? 'Tooth sensitivity: '.$h->sensitivities : null,
                 $h->current_medicines ? 'Medicines: '.$h->current_medicines : null,
                 'By '.$h->recorder->name,
             ])->filter()->implode(' · '));
         }
         foreach ($patient->vitalSigns()->get() as $v) {
-            $add($v->created_at, 'Vital signs', 'Vital signs recorded', $this->vitals($v->bloodPressure(), $v->pulse, $v->temperature, $v->oxygen_saturation, $v->weight));
+            $add($v->created_at, 'Vital signs', 'Vital signs recorded', $v->summary());
         }
         foreach ($patient->appointments()->with('treatment')->get() as $a) {
             $add($a->created_at, 'Appointment', 'Appointment for '.$a->starts_at->format('d M Y, h:i A'), collect([$a->status->label(), $a->treatment?->name, $a->cancel_reason])->filter()->implode(' · '));
@@ -53,7 +55,7 @@ class TimelineService
 
         if ($clinical) {
             foreach ($patient->consultations()->with(['diagnoses', 'addenda.recorder'])->get() as $c) {
-                $add($c->created_at, 'Consultation', 'Consultation '.mb_strtolower($c->status->label()), $c->complaint, route('consultations.show', $c));
+                $add($c->created_at, 'Consultation', 'Consultation '.mb_strtolower($c->status->label()), collect([$c->complaint, $c->treatment_plan ? 'Plan: '.$c->treatment_plan : null])->filter()->implode(' · '), route('consultations.show', $c));
                 foreach ($c->diagnoses as $d) {
                     $add($d->created_at, 'Diagnosis', $d->name, $d->tooth_number ? 'Tooth '.$d->tooth_number : '', route('consultations.show', $c));
                 }
@@ -78,13 +80,5 @@ class TimelineService
         }
 
         return $events->sortByDesc(fn (array $event) => $event['at']->getTimestamp())->values();
-    }
-
-    public function vitals(?string $bp, mixed $pulse, mixed $temperature, mixed $spo2, mixed $weight): string
-    {
-        return collect([
-            $bp ? "BP {$bp} mmHg" : null, $pulse ? "Pulse {$pulse}/min" : null, $temperature ? "Temp {$temperature} °F" : null,
-            $spo2 ? "SpO₂ {$spo2}%" : null, $weight ? "Weight {$weight} kg" : null,
-        ])->filter()->implode(' · ');
     }
 }

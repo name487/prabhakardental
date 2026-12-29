@@ -55,6 +55,8 @@ Route::middleware('auth')->group(function () {
     });
 
     Route::middleware('can:appointments.manage')->group(function () {
+        Route::get('visits/new', [VisitController::class, 'create'])->name('visits.create');
+        Route::post('patients/{patient}/visits/begin', [VisitController::class, 'begin'])->name('visits.begin');
         Route::post('patients/{patient}/visits', [VisitController::class, 'store'])->name('visits.store');
         Route::post('visits/{visit}/cancel', [VisitController::class, 'cancel'])->name('visits.cancel');
         Route::get('appointments/slots', [AppointmentController::class, 'slots'])->name('appointments.slots');

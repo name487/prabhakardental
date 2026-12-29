@@ -5,6 +5,8 @@ namespace App\Services;
 use App\Models\MedicalHistory;
 use App\Models\Patient;
 use App\Models\User;
+use App\Models\Visit;
+use App\Models\VitalSign;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Arr;
@@ -13,8 +15,10 @@ use Illuminate\Support\Facades\DB;
 
 class PatientService
 {
+    public const VITAL_FIELDS = ['systolic', 'diastolic', 'pulse', 'temperature', 'oxygen_saturation', 'blood_sugar', 'weight', 'height'];
+
     public const HISTORY_FIELDS = [
-        'other_conditions', 'other_allergies', 'current_medicines',
+        'other_conditions', 'other_allergies', 'allergy_notes', 'sensitivities', 'current_medicines',
         'previous_medical_history', 'previous_dental_history', 'notes',
     ];
 
@@ -88,6 +92,18 @@ class PatientService
 
             return $history;
         });
+    }
+
+    /**
+     * Saves one set of readings, or nothing when no reading was entered.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function recordVitals(Patient $patient, array $data, User $user, ?Visit $visit = null): ?VitalSign
+    {
+        $readings = array_filter(Arr::only($data, self::VITAL_FIELDS), fn ($value) => $value !== null && $value !== '');
+
+        return $readings === [] ? null : $patient->vitalSigns()->create([...$readings, 'visit_id' => $visit?->id, 'recorded_by' => $user->id]);
     }
 
     /** @param array<string, mixed> $data */

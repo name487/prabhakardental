@@ -19,6 +19,17 @@ class VisitService
 {
     public function __construct(private SequenceService $sequences) {}
 
+    /** The patient's visit that is still waiting or with the doctor today. */
+    public function activeToday(Patient $patient): ?Visit
+    {
+        return $patient->visits()->whereDate('visit_date', today())->whereIn('status', [VisitStatus::Waiting, VisitStatus::InConsultation])->latest('id')->first();
+    }
+
+    public function bookedToday(Patient $patient): ?Appointment
+    {
+        return $patient->appointments()->whereDate('starts_at', today())->where('status', AppointmentStatus::Booked)->orderBy('starts_at')->first();
+    }
+
     public function checkIn(Patient $patient, User $user, VisitType $type, ?string $complaint, ?Appointment $appointment = null): Visit
     {
         return DB::transaction(function () use ($patient, $user, $type, $complaint, $appointment): Visit {
@@ -30,12 +41,12 @@ class VisitService
             if ($patient->archived_at) {
                 throw ValidationException::withMessages(['patient' => 'This profile is archived. Restore it before checking in.']);
             }
-            if ($patient->visits()->whereDate('visit_date', today())->whereIn('status', [VisitStatus::Waiting, VisitStatus::InConsultation])->exists()) {
+            if ($this->activeToday($patient)) {
                 throw ValidationException::withMessages(['patient' => $patient->name.' is already in today\'s queue.']);
             }
 
             // A walk-in who turns out to be booked today uses that booking.
-            $appointment ??= $patient->appointments()->whereDate('starts_at', today())->where('status', AppointmentStatus::Booked)->orderBy('starts_at')->first();
+            $appointment ??= $this->bookedToday($patient);
             if ($appointment) {
                 $appointment->refresh();
                 if ($appointment->status !== AppointmentStatus::Booked || ! $appointment->starts_at->isToday()) {

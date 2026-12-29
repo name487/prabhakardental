@@ -19,7 +19,7 @@ use Illuminate\Validation\ValidationException;
 
 class ConsultationService
 {
-    public function __construct(private PrescriptionService $prescriptions) {}
+    public function __construct(private PrescriptionService $prescriptions, private BillingService $billing) {}
 
     public function ensureDraft(Consultation $consultation): void
     {
@@ -73,6 +73,7 @@ class ConsultationService
                         'created_by' => $user->id,
                     ]);
                     $record->teeth()->createMany(array_map(fn (int $tooth) => ['tooth_number' => $tooth], $group));
+                    $this->billing->claimPrepaidLine($record, $consultation);
                 }
             }
         });
@@ -104,6 +105,7 @@ class ConsultationService
                 'status' => $status,
                 'completed_at' => $status === TreatmentStatus::Completed ? ($treatment->completed_at ?? now()) : null,
             ]);
+            $this->billing->claimPrepaidLine($treatment, $treatment->consultation);
             $this->syncFollowUp(
                 ['patient_treatment_id' => $treatment->id], $treatment->patient_id,
                 $treatment->follow_up_date?->toDateString(), 'Follow-up: '.$treatment->name, $user,

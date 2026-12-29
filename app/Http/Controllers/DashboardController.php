@@ -35,6 +35,9 @@ class DashboardController extends Controller
 
         return view($request->hasHeader('X-Background') ? 'dashboard.reception-live' : 'dashboard.reception', [
             'visits' => $visits,
+            // Patients seen today who still have treatment the doctor recorded but nobody has billed.
+            'toBill' => PatientTreatment::query()->unbilled()->whereIn('patient_id', $visits->pluck('patient_id'))
+                ->whereIn('status', [TreatmentStatus::InProgress, TreatmentStatus::Completed])->pluck('patient_id')->unique(),
             'appointments' => Appointment::query()->with(['patient', 'treatment'])->where('status', AppointmentStatus::Booked)
                 ->whereDate('starts_at', '>=', today())->whereDate('starts_at', '<=', today()->addDays(7))->orderBy('starts_at')->limit(30)->get(),
             'stats' => [

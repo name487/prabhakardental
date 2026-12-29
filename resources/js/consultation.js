@@ -5,7 +5,7 @@ export default (cfg, api, prescriptionEditor) => {
 
     const component = {
         cfg, state: cfg.state,
-        tab: ['chart', 'treatment', 'prescription', 'finish', 'history'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'chart',
+        tab: ['chart', 'treatment', 'prescription', 'finish', 'followup', 'history'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'chart',
         selected: [], showPrimary: cfg.showPrimary, surfaces: [],
         diagnosisTerm: '', treatmentTerm: '', customDiagnosis: '',
         treatmentStatus: 'planned', treatmentDate: cfg.today,
@@ -16,6 +16,7 @@ export default (cfg, api, prescriptionEditor) => {
         init() {
             this.loadPrescription();
             this.$watch('tab', (tab) => history.replaceState(null, '', `#${tab}`));
+            window.addEventListener('hashchange', () => { const tab = location.hash.slice(1); if (tab) this.tab = tab; });
             window.addEventListener('beforeunload', (event) => { if (this.saveState !== 'saved') event.preventDefault(); });
         },
         loadPrescription() {
@@ -25,6 +26,9 @@ export default (cfg, api, prescriptionEditor) => {
             this.special = rx?.special_instructions ?? '';
             this.acknowledged = rx?.allergy_acknowledged ?? false;
         },
+        get step() { return { chart: 3, treatment: 3, prescription: 4, finish: 5, followup: 6 }[this.tab] ?? 0; },
+        /** What the paper shows: the draft while editing, the approved prescription afterwards. */
+        get printed() { return this.state.draft ? this.items : (this.state.prescriptions[0]?.items ?? []); },
         get canPrescribe() { return this.state.draft || this.state.prescription !== null; },
 
         /** Requests run one at a time so a slow reply can never overwrite a newer one. */
@@ -145,7 +149,8 @@ export default (cfg, api, prescriptionEditor) => {
         followUp(days) { this.details.follow_up_date = days === null ? '' : addDays(cfg.today, days); this.saveDetails(); },
         async complete() {
             if (!(await this.flush())) return;
-            if (await this.send('POST', 'complete', { reviewed: this.reviewed })) window.scrollTo({ top: 0, behavior: 'smooth' });
+            // Reloading brings in the follow-up and billing choices that exist only once the visit is saved.
+            if (await this.send('POST', 'complete', { reviewed: this.reviewed })) { this.saveState = 'saved'; window.location.reload(); }
         },
         async approveRevision(event) {
             event.preventDefault();

@@ -11,6 +11,7 @@ use App\Models\Invoice;
 use App\Models\Patient;
 use App\Models\Payment;
 use App\Models\Setting;
+use App\Models\Treatment;
 use App\Models\Visit;
 use App\Services\BillingService;
 use App\Support\Money;
@@ -46,12 +47,19 @@ class InvoiceController extends Controller
         ]);
     }
 
-    public function create(Patient $patient): View
+    public function create(Request $request, Patient $patient): View
     {
+        // Step 2 of the guided visit when a visit is named; otherwise a stand-alone bill.
+        $guided = $request->filled('visit') ? $patient->visits()->with(['invoices.items', 'consultation'])->findOrFail($request->integer('visit')) : null;
+        if ($guided) {
+            $patient->load(['latestHistory.conditions', 'latestVitals']);
+        }
         $visit = $patient->visits()->whereDate('visit_date', today())->where('status', '!=', VisitStatus::Cancelled)
             ->whereDoesntHave('invoices', fn ($q) => $q->where('status', '!=', InvoiceStatus::Cancelled))->latest('id')->first();
 
         return view('billing.create', [
+            'guided' => $guided, 'billed' => $guided?->invoices->where('status', '!=', InvoiceStatus::Cancelled) ?? collect(),
+            'catalogue' => Treatment::query()->active()->orderBy('category')->orderBy('name')->get(['id', 'name', 'category', 'price']),
             'patient' => $patient, 'visit' => $visit, 'treatments' => $this->billing->billable($patient),
             'fees' => ['new' => Setting::get('new_consultation_fee'), 'follow_up' => Setting::get('follow_up_consultation_fee')],
             'fee' => ! $visit ? '0' : Setting::get($visit->type === VisitType::New ? 'new_consultation_fee' : 'follow_up_consultation_fee'),
@@ -65,6 +73,10 @@ class InvoiceController extends Controller
             'visit_id' => ['nullable', Rule::exists('visits', 'id')->where('patient_id', $patient->id)],
             'consultation_charge' => ['nullable', 'numeric', 'between:0,9999999'],
             'treatment_ids' => ['array'], 'treatment_ids.*' => ['integer'],
+            'catalogue' => ['array', 'max:20'],
+            'catalogue.*.treatment_id' => ['required', Rule::exists('treatments', 'id')->where('is_active', true)],
+            'catalogue.*.quantity' => ['required', 'integer', 'between:1,32'],
+            'catalogue.*.amount' => ['required', 'numeric', 'between:0,9999999'],
             'additional' => ['array', 'max:20'],
             'additional.*.description' => ['nullable', 'required_with:additional.*.amount', 'string', 'max:150'],
             'additional.*.amount' => ['nullable', 'numeric', 'between:0,9999999'],
@@ -77,7 +89,8 @@ class InvoiceController extends Controller
         ]);
         $invoice = $this->billing->createInvoice($patient, $data, $request->user());
 
-        return redirect()->route('invoices.show', $invoice)->with('status', "Invoice {$invoice->invoice_number} created.");
+        return redirect()->to($request->boolean('guided') && $invoice->visit_id ? route('invoices.create', [$patient, 'visit' => $invoice->visit_id]) : route('invoices.show', $invoice))
+            ->with('status', "Invoice {$invoice->invoice_number} created.");
     }
 
     public function show(Invoice $invoice): View

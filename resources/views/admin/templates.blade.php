@@ -4,7 +4,7 @@
 <x-layout title="Prescription templates">
     <script type="application/json" id="template-data">@json($data, JSON_HEX_TAG | JSON_HEX_AMP)</script>
     <datalist id="instruction-list">@foreach ($options['instruction'] ?? [] as $option)<option value="{{ $option }}">@endforeach</datalist>
-    <h1 class="mb-3">Libraries</h1><x-library-nav/>
+    <x-page-head eyebrow="Lists and prices" title="Catalog"/><x-library-nav/>
     <div x-data="prescriptionTemplates"><section class="card"><div class="card-head"><div><h2>Prescription templates</h2><p class="hint">Sets of medicines you prescribe together. You can change them each time you use them.</p></div><button type="button" class="btn btn-primary" @click="edit(null)"><x-icon name="plus"/>Add template</button></div>
         @forelse ($templates as $t)<div class="flex flex-wrap items-center gap-4 border-b border-slate-100 px-5 py-3.5 text-sm last:border-0 {{ $t->is_active ? '' : 'text-slate-400' }}"><div class="flex-1"><p class="font-medium">{{ $t->name }}</p><p class="hint">{{ collect($t->items)->map(fn ($i) => $medicines->firstWhere('id', $i['medicine_id'])['label'] ?? '')->filter()->implode(', ') }}</p></div><button type="button" class="btn btn-secondary btn-sm" @click="edit(@js($t->only(['id', 'name', 'clinical_advice', 'items'])))">Edit</button><form method="post" action="{{ route('templates.toggle', $t) }}">@csrf<button class="btn btn-secondary btn-sm">{{ $t->is_active ? 'Switch off' : 'Switch on' }}</button></form></div>
         @empty <x-empty>No templates yet. Add one for prescriptions you write often.</x-empty> @endforelse</section>

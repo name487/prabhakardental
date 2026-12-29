@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Enums\Gender;
+use App\Enums\VisitType;
 use App\Support\Mobile;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -43,6 +44,9 @@ class PatientRequest extends FormRequest
             'condition_ids' => ['array'],
             'condition_ids.*' => ['integer', 'exists:medical_conditions,id'],
             ...self::historyRules(),
+            ...($this->isMethod('post') ? VitalSignRequest::vitalRules() : []),
+            'visit_type' => ['nullable', Rule::enum(VisitType::class)],
+            'complaint' => ['nullable', 'string', 'max:250'],
             'consent_data' => $this->isMethod('post') ? ['accepted'] : ['nullable'],
             'consent_treatment' => ['nullable', 'boolean'],
             'consent_whatsapp' => ['nullable', 'boolean'],
@@ -55,7 +59,7 @@ class PatientRequest extends FormRequest
     public static function historyRules(): array
     {
         return array_fill_keys([
-            'other_conditions', 'other_allergies', 'current_medicines', 'previous_medical_history', 'previous_dental_history', 'notes',
+            'other_conditions', 'other_allergies', 'allergy_notes', 'sensitivities', 'current_medicines', 'previous_medical_history', 'previous_dental_history', 'notes',
         ], ['nullable', 'string', 'max:2000']);
     }
 

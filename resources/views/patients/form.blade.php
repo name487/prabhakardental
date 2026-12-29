@@ -1,6 +1,7 @@
 @php($editing = $patient !== null)
-<x-layout :title="$editing ? 'Edit patient' : 'New patient'">
-    <h1 class="mb-5">{{ $editing ? 'Edit '.$patient->name : 'New patient' }}</h1>
+<x-layout :title="$editing ? 'Edit patient' : 'New patient'" :wide="$forVisit">
+    <x-page-head :eyebrow="$forVisit ? 'New visit' : 'Records'" :title="$editing ? 'Edit '.$patient->name : 'New patient'" :back="$forVisit ? null : ($editing ? route('patients.show', $patient) : route('patients.index'))"/>
+    @if ($forVisit)<x-visit-steps :current="1"/>@endif
     <form method="post" action="{{ $editing ? route('patients.update', $patient) : route('patients.store') }}" class="space-y-5"
         x-data="patientForm('{{ route('patients.duplicates') }}', {{ $patient?->id ?? 'null' }})">
         @csrf @if ($editing) @method('put') @endif
@@ -75,10 +76,14 @@
                     <x-field name="consent_given_by" label="Consent given by" class="max-w-sm" hint="Leave blank if the patient (or the guardian named above) gave it"/>
                 </div>
             </section>
+            @if ($forVisit)
+                <section class="card"><div class="card-head"><h2>This visit</h2></div><div class="p-5"><x-visit-reason :complaints="$complaints" field="visit_type"/></div></section>
+                <section class="card"><div class="card-head"><h2>Today's vital signs</h2><p class="hint">Optional. Leave blank to skip</p></div><x-vital-fields class="p-5"/></section>
+            @endif
         @endunless
         <div class="flex gap-3">
-            <button class="btn btn-primary px-6">{{ $editing ? 'Save changes' : 'Register patient' }}</button>
-            <a href="{{ $editing ? route('patients.show', $patient) : route('home') }}" class="btn btn-secondary">Cancel</a>
+            <button class="btn btn-primary px-6">{{ $editing ? 'Save changes' : ($forVisit ? 'Register and continue' : 'Register patient') }}</button>
+            <a href="{{ $editing ? route('patients.show', $patient) : ($forVisit ? route('visits.create') : route('home')) }}" class="btn btn-secondary">Cancel</a>
         </div>
     </form>
 </x-layout>
