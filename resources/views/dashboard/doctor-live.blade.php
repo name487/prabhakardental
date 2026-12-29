@@ -42,6 +42,16 @@
             </div>
         @empty <x-empty>No appointments today. Walk-in patients start from <strong>Start a visit</strong>.</x-empty> @endforelse
     </section>
+    <div class="space-y-4">
+    <section class="card">
+        <div class="card-head"><h2>Today's scheduled treatments</h2><span class="badge tone-gray">{{ $scheduled->count() }}</span></div>
+        @forelse ($scheduled as $row)
+            <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-3 text-sm last:border-0">
+                <div><a class="link" href="{{ route('patients.show', $row['patient']) }}">{{ $row['patient']->name }}</a><p class="hint">{{ $row['name'] }}</p></div>
+                <span class="whitespace-nowrap text-slate-600 tabular-nums">{{ $row['time']?->format('h:i A') ?? 'Session due, not booked' }}</span>
+            </div>
+        @empty <x-empty>No treatments scheduled today.</x-empty> @endforelse
+    </section>
     <section class="card">
         <div class="card-head"><h2>Next 7 days</h2><span class="badge tone-gray">{{ $upcoming->count() }} booked</span></div>
         @forelse ($upcoming->take(8) as $a)
@@ -51,10 +61,11 @@
             </a>
         @empty <x-empty>Nothing booked for the next 7 days.</x-empty> @endforelse
     </section>
+    </div>
 </div>
 @php($seen = $visits->where('status', '!=', \App\Enums\VisitStatus::Cancelled))
 <section class="card mt-5">
-    <div class="card-head"><div><h2>Today's visits</h2><p class="hint mt-1">{{ $seen->where('type', \App\Enums\VisitType::New)->count() }} new · {{ $seen->where('type', \App\Enums\VisitType::FollowUp)->count() }} follow-up</p></div><a class="nav-item min-h-0 text-[13px]" href="{{ route('patients.index') }}">All patients</a></div>
+    <div class="card-head"><div><h2>Today's visits</h2>@include('dashboard.visit-counts')</div><a class="nav-item min-h-0 text-[13px]" href="{{ route('patients.index') }}">All patients</a></div>
     @if ($seen->isEmpty())
         <x-empty>No visits recorded today.</x-empty>
     @else

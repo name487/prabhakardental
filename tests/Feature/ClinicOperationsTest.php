@@ -194,4 +194,29 @@ class ClinicOperationsTest extends ClinicTestCase
         $this->assertSame(['Test Dental', '400', '1,2,3', '1'], [Setting::get('clinic_name'), Setting::get('new_consultation_fee'), Setting::get('working_days'), Setting::get('reception_can_print_prescriptions')]);
         $this->assertTrue($this->reception->can('prescriptions.print'));
     }
+
+    public function test_doctor_dashboard_shows_every_figure_and_todays_scheduled_treatments(): void
+    {
+        $consultation = $this->consultation();
+        $filling = $this->treatment('Dental Filling');
+        $crown = $this->treatment('Crown Placement');
+        $this->actingAs($this->doctor)->postJson("/consultations/{$consultation->id}/treatments", ['treatment_ids' => [$filling->id, $crown->id], 'teeth' => [16], 'status' => 'planned'])->assertOk();
+        $consultation->patient->treatments()->update(['next_session_date' => today()->toDateString()]);
+        $this->post('/appointments', ['patient_id' => $consultation->patient_id, 'date' => today()->toDateString(), 'time' => '12:00', 'duration' => 30, 'type' => 'follow_up', 'treatment_id' => $filling->id])->assertSessionHasNoErrors();
+
+        $page = $this->get('/doctor')->assertOk()->assertSee('Session due, not booked');
+        $stats = collect($page->viewData('stats'))->mapWithKeys(fn (array $stat) => [$stat[0] => $stat[1]])->all();
+        // The filling is booked and due on the same day, so it counts once.
+        $this->assertSame(['Appointments today' => 1, 'New patients' => 1, 'Follow-up patients' => 0, 'Waiting' => 0, 'Treatments today' => 2, 'Pending sessions' => 2, 'Overdue follow-ups' => 0], $stats);
+    }
+
+    public function test_patient_file_shows_the_dental_chart_to_the_doctor_only(): void
+    {
+        $consultation = $this->consultation();
+        $this->actingAs($this->doctor)->postJson("/consultations/{$consultation->id}/diagnoses", ['diagnosis_ids' => [$this->diagnosis('Dental Caries')->id], 'teeth' => [16]])->assertOk();
+        $file = "/patients/{$consultation->patient_id}";
+        $chart = $this->get($file)->assertOk()->assertSee('id="patient-chart"', false)->viewData('chart');
+        $this->assertSame('Dental Caries', $chart['toothDiagnoses']->{16}[0]['name']);
+        $this->actingAs($this->reception)->get($file)->assertOk()->assertDontSee('patient-chart');
+    }
 }

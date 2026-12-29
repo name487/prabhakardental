@@ -13,6 +13,7 @@
 | Prices | Only an administrator changes the price list. The doctor may adjust one patient's charge until it is invoiced. |
 | Per-tooth treatments | Each selected tooth becomes its own treatment, so each can progress and be billed separately. |
 | Age | Stored as an estimated date of birth, so it stays right in later years. |
+| Mobile number | Required for every patient; a child can use a parent's number. Older profiles without one still open, and ask for it when next edited. |
 | Duplicates | The same mobile, or the same name with a birth year within two years, shows a warning. Staff may still continue, since families share phones. |
 | Finished consultations | Locked. Corrections are dated addenda, or a numbered prescription revision. |
 | Invoices | A treatment cannot be billed twice. Only an administrator can void a payment or cancel an invoice, with a reason. No GST is calculated. |

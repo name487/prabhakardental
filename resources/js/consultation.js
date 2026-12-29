@@ -1,5 +1,24 @@
 const addDays = (date, days) => { const next = new Date(`${date}T12:00:00`); next.setDate(next.getDate() + days); return next.toISOString().slice(0, 10); };
 
+/** What each tooth on a dental chart shows. Shared by the consultation and the patient file. */
+export const toothView = {
+    toggleTooth(tooth) { this.selected = this.selected.includes(tooth) ? this.selected.filter((t) => t !== tooth) : [...this.selected, tooth]; },
+    toothColor(tooth) { return this.state.teeth[tooth]?.color ?? '#ffffff'; },
+    toothSymbol(tooth) { const mark = this.state.teeth[tooth]?.symbol; return mark && mark !== 'H' ? mark : ''; },
+    toothTreatments(tooth) { return this.state.treatments.filter((t) => t.teeth.includes(tooth)); },
+    toothStatus(tooth) {
+        const statuses = this.toothTreatments(tooth).map((t) => t.status);
+        return ['in_progress', 'planned', 'recommended', 'completed'].find((s) => statuses.includes(s)) ?? null;
+    },
+    toothTitle(tooth) {
+        const parts = [`Tooth ${tooth}`];
+        if (this.state.teeth[tooth]) parts.push(this.state.teeth[tooth].condition);
+        (this.state.toothDiagnoses[tooth] ?? []).forEach((d) => parts.push(d.name));
+        this.toothTreatments(tooth).forEach((t) => parts.push(`${t.name}: ${t.status_label}`));
+        return parts.join(' · ');
+    },
+};
+
 export default (cfg, api, prescriptionEditor) => {
     const editor = Object.getOwnPropertyDescriptors(prescriptionEditor(cfg));
 
@@ -7,7 +26,7 @@ export default (cfg, api, prescriptionEditor) => {
         cfg, state: cfg.state,
         tab: ['chart', 'prescription', 'finish', 'followup', 'history'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'chart',
         selected: [], showPrimary: cfg.showPrimary, surfaces: [],
-        diagnosisTerm: '', treatmentTerm: '', fullChart: false, treatmentStatus: 'completed',
+        diagnosisTerm: '', treatmentTerm: '', fullChart: true, treatmentStatus: 'completed',
         picking: false, pick: { medicine: null, dosage: '', frequency: '', duration: '', food_timing: '' },
         details: { ...cfg.state.details }, advice: '', special: '', acknowledged: false,
         busy: 0, error: '', saveState: 'saved', reviewed: false, session: null, showClosed: false,
@@ -75,22 +94,8 @@ export default (cfg, api, prescriptionEditor) => {
         has(value, text) { return (value || '').split('\n').includes(text); },
 
         /* Tooth chart */
-        toggleTooth(tooth) { this.selected = this.selected.includes(tooth) ? this.selected.filter((t) => t !== tooth) : [...this.selected, tooth]; },
         toggleGroup(teeth) { this.selected = teeth.every((t) => this.selected.includes(t)) ? this.selected.filter((t) => !teeth.includes(t)) : [...new Set([...this.selected, ...teeth])]; },
-        toothColor(tooth) { return this.state.teeth[tooth]?.color ?? '#ffffff'; },
-        toothSymbol(tooth) { const mark = this.state.teeth[tooth]?.symbol; return mark && mark !== 'H' ? mark : ''; },
-        toothTreatments(tooth) { return this.state.treatments.filter((t) => t.teeth.includes(tooth)); },
-        toothStatus(tooth) {
-            const statuses = this.toothTreatments(tooth).map((t) => t.status);
-            return ['in_progress', 'planned', 'recommended', 'completed'].find((s) => statuses.includes(s)) ?? null;
-        },
-        toothTitle(tooth) {
-            const parts = [`Tooth ${tooth}`];
-            if (this.state.teeth[tooth]) parts.push(this.state.teeth[tooth].condition);
-            (this.state.toothDiagnoses[tooth] ?? []).forEach((d) => parts.push(d.name));
-            this.toothTreatments(tooth).forEach((t) => parts.push(`${t.name}: ${t.status_label}`));
-            return parts.join(' · ');
-        },
+        ...toothView,
         get teethLabel() { return this.selected.length ? [...this.selected].sort((a, b) => a - b).join(', ') : ''; },
         toggleSurface(code) { this.surfaces = this.surfaces.includes(code) ? this.surfaces.filter((s) => s !== code) : [...this.surfaces, code]; },
         async markTeeth(condition) {

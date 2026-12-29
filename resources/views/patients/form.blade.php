@@ -24,8 +24,9 @@
                 @error('age')<p class="mt-1 text-[13px] text-red-700">{{ $message }}</p>@enderror
             </div>
             <x-field name="gender" label="Gender" type="select" required><option value="">Choose</option>@foreach (\App\Enums\Gender::cases() as $gender)<option value="{{ $gender->value }}" @selected(old('gender', $patient?->gender->value) === $gender->value)>{{ $gender->label() }}</option>@endforeach</x-field>
-            <x-field class="col-span-2" name="mobile" label="Mobile number" type="tel" inputmode="tel" :value="$patient?->mobile" placeholder="98XXXXXXXX" @input="check()"/>
-            <x-field class="col-span-2 sm:col-span-4" name="address" label="Area / address" :value="$patient?->address" maxlength="500"/>
+            <x-field class="col-span-2 sm:col-span-3" name="mobile" label="Mobile number" type="tel" inputmode="tel" :value="$patient?->mobile" required placeholder="98XXXXXXXX" @input="check()"/>
+            <x-field class="col-span-2 sm:col-span-3" name="registered_on" label="Registration date" type="date" :value="$patient?->registered_on->toDateString() ?? today()->toDateString()" max="{{ today()->toDateString() }}" required/>
+            <x-field class="col-span-2 sm:col-span-6" name="address" label="Area / address" :value="$patient?->address" maxlength="500"/>
         </div>
         <template x-if="matches.length">
             <div class="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm" role="status">

@@ -1,5 +1,5 @@
 import Alpine from 'alpinejs';
-import consultation from './consultation';
+import consultation, { toothView } from './consultation';
 import prescriptionEditor from './prescription-editor';
 
 const token = () => document.querySelector('meta[name="csrf-token"]').content;
@@ -181,6 +181,7 @@ Alpine.data('prescriptionTemplates', () => Object.defineProperties({
     changed() {},
 }, Object.getOwnPropertyDescriptors(prescriptionEditor(pageData('template-data')))));
 
+Alpine.data('patientChart', () => { const state = pageData('patient-chart'); return { state, selected: [], showPrimary: state.showPrimary, ...toothView }; });
 Alpine.data('consultation', () => consultation(pageData('consultation-data'), api, prescriptionEditor));
 
 /* Hover read-out for charts. */

@@ -28,7 +28,7 @@ class PatientRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'max:120'],
-            'mobile' => ['nullable', Mobile::RULE],
+            'mobile' => ['required', Mobile::RULE],
             'date_of_birth' => ['nullable', 'required_without:age', 'date', 'before_or_equal:today', 'after:1900-01-01'],
             'age' => ['nullable', 'required_without:date_of_birth', 'integer', 'between:0,120'],
             'gender' => ['required', Rule::enum(Gender::class)],
@@ -67,6 +67,7 @@ class PatientRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'mobile.required' => 'Enter a mobile number. For a child, use the parent\'s or guardian\'s number.',
             'mobile.regex' => 'Enter a 10-digit Indian mobile number, or + and the country code for others.',
             'consent_data.accepted' => 'Record the patient\'s consent to store their data before registering.',
             'guardian_name.required' => 'A parent or guardian is required for patients under 18.',

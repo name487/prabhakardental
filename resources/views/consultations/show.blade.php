@@ -25,36 +25,20 @@
                 <div class="mb-2 flex flex-wrap items-center justify-between gap-2"><p class="label mb-0">Teeth involved <span class="font-normal text-slate-500" x-show="selected.length" x-text="`· ${teethLabel}`"></span></p>
                     <div class="flex flex-wrap gap-1.5"><button type="button" class="chip chip-sm" :class="showPrimary && 'chip-on'" @click="showPrimary = !showPrimary">Milk teeth</button>
                         @foreach (['Upper' => $config['permanent']['upper'], 'Lower' => $config['permanent']['lower']] as $label => $teeth)<button type="button" class="chip chip-sm" @click="toggleGroup(@js($teeth))">{{ $label }} arch</button>@endforeach
-                        <button type="button" class="chip chip-sm" x-show="selected.length" @click="selected = []">Clear</button><button type="button" class="chip chip-sm" :class="fullChart && 'chip-on'" @click="fullChart = !fullChart">Dental chart</button></div></div>
-                <div x-show="!fullChart" class="overflow-x-auto pb-1"><div class="w-max">
+                        <button type="button" class="chip chip-sm" x-show="selected.length" @click="selected = []">Clear</button><button type="button" class="chip chip-sm" @click="fullChart = !fullChart" x-text="fullChart ? 'Numbers only' : 'Dental chart'">Numbers only</button></div></div>
+                <div x-show="!fullChart" x-cloak class="overflow-x-auto pb-1"><div class="w-max">
                     <p class="eyebrow">Upper · patient's right ← → left</p>
                     @foreach ([['permanent', 'upper'], ['primary', 'upper'], ['primary', 'lower'], ['permanent', 'lower']] as [$set, $arch])
                         <div @if ($set === 'primary') x-show="showPrimary" x-cloak @endif class="mb-1 flex {{ $set === 'primary' ? 'justify-center' : '' }}">@foreach (array_chunk($config[$set][$arch], (int) (count($config[$set][$arch]) / 2)) as $side => $teeth)<div class="flex gap-1 {{ $side === 0 ? 'border-r border-dashed border-slate-300 pr-2' : 'pl-2' }}">@foreach ($teeth as $number)<x-tooth-tile :number="$number"/>@endforeach</div>@endforeach</div>
                     @endforeach
                     <p class="eyebrow mt-1 mb-0">Lower · FDI numbering</p></div></div>
-                <div x-show="fullChart" x-cloak class="rounded-lg border border-slate-200">
-                <div class="overflow-x-auto p-4"><div class="min-w-[38rem]">
-                    <div class="mb-1 flex justify-between text-xs text-slate-500"><span>Patient's right</span><span>Patient's left</span></div>
-                    @foreach ([['permanent', 'upper'], ['primary', 'upper'], ['primary', 'lower'], ['permanent', 'lower']] as [$set, $arch])
-                        @php($row = $config[$set][$arch])@php($half = count($row) / 2)
-                        <div @if ($set === 'primary') x-show="showPrimary" x-cloak @endif class="flex justify-center {{ $arch === 'lower' && $set === 'permanent' ? 'border-t border-slate-200 pt-2 mt-2' : '' }}">
-                            @foreach (array_chunk($row, (int) $half) as $side => $teeth)<div class="grid {{ $set === 'primary' ? 'w-1/3 grid-cols-5' : 'flex-1 grid-cols-8' }} {{ $side === 0 ? 'border-r-2 border-slate-300 pr-1' : 'pl-1' }}">@foreach ($teeth as $number)<x-tooth :number="$number"/>@endforeach</div>@endforeach
-                        </div>
-                    @endforeach
-                </div></div>
-                <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-slate-100 px-5 py-3 text-xs text-slate-600">
-                    @foreach ($config['toothConditions'] as $condition)<span class="inline-flex items-center gap-1.5"><span class="size-3 rounded-sm border border-slate-400" style="background: {{ $condition->color }}"></span>{{ $condition->name }}{{ $condition->symbol !== 'H' ? " ({$condition->symbol})" : '' }}</span>@endforeach
-                    <span class="w-full"></span>@foreach (['bg-violet-500' => 'Recommended', 'bg-blue-500' => 'Planned', 'bg-amber-500' => 'In progress', 'bg-emerald-500' => 'Completed'] as $class => $label)<span class="inline-flex items-center gap-1.5"><span class="h-1.5 w-5 rounded-full {{ $class }}"></span>Treatment {{ mb_strtolower($label) }}</span>@endforeach
-                </div>
+                <div x-show="fullChart" class="rounded-lg border border-slate-200">
+                <x-dental-chart :conditions="$config['toothConditions']"/>
                 </div>
                 <div x-show="selected.length" x-cloak class="mt-3 rounded-lg border border-slate-200"><p class="px-5 pt-4 font-semibold text-slate-900">Tooth <span x-text="teethLabel"></span></p>
                 <div class="space-y-4 p-5" x-show="state.draft"><div><p class="label">Mark condition</p><div class="flex flex-wrap gap-2">@foreach ($config['toothConditions'] as $condition)<button type="button" class="chip" :disabled="busy > 0" @click="markTeeth(@js(['id' => $condition->id]))"><span class="size-3.5 rounded-sm border border-slate-400" style="background: {{ $condition->color }}"></span>{{ $condition->name }}</button>@endforeach</div></div>
                     <div><p class="label">Surfaces (choose before marking, optional)</p><div class="flex flex-wrap gap-2">@foreach (['M' => 'Mesial', 'D' => 'Distal', 'O' => 'Occlusal', 'B' => 'Buccal', 'L' => 'Lingual'] as $code => $label)<button type="button" class="chip" :class="surfaces.includes('{{ $code }}') && 'chip-on'" @click="toggleSurface('{{ $code }}')">{{ $label }}</button>@endforeach</div></div></div>
-                <template x-for="tooth in selected" :key="tooth"><div class="border-t border-slate-100 px-5 py-3 text-sm" x-show="state.teeth[tooth] || state.toothDiagnoses[tooth] || toothTreatments(tooth).length">
-                    <p class="mb-1 font-medium">Record for tooth <span x-text="tooth"></span></p>
-                    <template x-for="(row, i) in state.teeth[tooth]?.history ?? []" :key="'c' + i"><p class="text-slate-600"><span x-text="row.date"></span>: <span x-text="row.condition"></span><span x-text="row.surfaces ? ` (${row.surfaces})` : ''"></span></p></template>
-                    <template x-for="(row, i) in state.toothDiagnoses[tooth] ?? []" :key="'d' + i"><p class="text-slate-600"><span x-text="row.date"></span>: diagnosed <span x-text="row.name"></span></p></template>
-                    <template x-for="row in toothTreatments(tooth)" :key="'t' + row.id"><p class="text-slate-600"><span x-text="row.name"></span>: <span x-text="row.status_label"></span></p></template></div></template>
+                <x-tooth-history/>
                 </div>
             </div>
             <div><label class="label" for="findings">Clinical findings</label><div class="mb-2 flex flex-wrap gap-1.5" x-show="state.draft">@foreach ($config['options']['finding'] ?? [] as $option)<button type="button" class="chip chip-sm" :class="has(details.findings, @js($option)) && 'chip-on'" @click="append(details, 'findings', @js($option)); saveDetails()">{{ $option }}</button>@endforeach</div>

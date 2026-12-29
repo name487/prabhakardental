@@ -4,16 +4,18 @@ namespace App\Http\Controllers;
 
 use App\Enums\AppointmentStatus;
 use App\Enums\FollowUpStatus;
-use App\Enums\InvoiceStatus;
 use App\Enums\TreatmentStatus;
 use App\Enums\VisitStatus;
 use App\Enums\VisitType;
 use App\Models\Appointment;
 use App\Models\FollowUp;
+use App\Models\Patient;
 use App\Models\PatientTreatment;
 use App\Models\Visit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
@@ -59,10 +61,12 @@ class DashboardController extends Controller
         $sessions = PatientTreatment::query()->with(['patient', 'teeth'])->whereIn('status', [TreatmentStatus::Planned, TreatmentStatus::InProgress]);
         $overdue = FollowUp::query()->with('patient')->whereIn('status', FollowUpStatus::open())->whereDate('due_date', '<', today())->orderBy('due_date');
         $present = $visits->where('status', '!=', VisitStatus::Cancelled);
+        $scheduled = $this->scheduledTreatments($appointments, (clone $sessions)->whereDate('next_session_date', today())->get());
 
         return view($request->hasHeader('X-Background') ? 'dashboard.doctor-live' : 'dashboard.doctor', [
             'visits' => $visits,
             'appointments' => $appointments,
+            'scheduled' => $scheduled,
             'upcoming' => Appointment::query()->with(['patient', 'treatment'])->where('status', AppointmentStatus::Booked)
                 ->whereDate('starts_at', '>', today())->whereDate('starts_at', '<=', today()->addDays(7))->orderBy('starts_at')->get(),
             'pendingSessions' => (clone $sessions)->orderByRaw('next_session_date is null')->orderBy('next_session_date')->limit(8)->get(),
@@ -71,10 +75,30 @@ class DashboardController extends Controller
             'overdueCount' => $overdue->count(),
             'stats' => [
                 ['Appointments today', $appointments->where('status', '!=', AppointmentStatus::Cancelled)->count(), 'teal'],
-                ['Visits today', $present->count(), 'teal'],
-                ['Billed today', $present->filter(fn (Visit $visit) => $visit->invoices->contains('status', '!=', InvoiceStatus::Cancelled))->count(), 'teal'],
-                ['Follow-ups booked', $present->filter(fn (Visit $visit) => $visit->consultation?->followUp?->appointment_id)->count(), 'teal'],
+                ['New patients', $present->where('type', VisitType::New)->count(), 'blue'],
+                ['Follow-up patients', $present->where('type', VisitType::FollowUp)->count(), 'violet'],
+                ['Waiting', $visits->where('status', VisitStatus::Waiting)->count(), 'amber'],
+                ['Treatments today', $scheduled->count(), 'teal'],
+                ['Pending sessions', $sessions->count(), 'gray'],
+                ['Overdue follow-ups', $overdue->count(), 'red'],
             ],
         ]);
+    }
+
+    /**
+     * Treatments booked for today, plus sessions due today that have no appointment for the same treatment.
+     *
+     * @param  Collection<int, Appointment>  $appointments
+     * @param  Collection<int, PatientTreatment>  $dueSessions
+     * @return Collection<int, array{patient: Patient, name: string, time: ?Carbon}>
+     */
+    private function scheduledTreatments(Collection $appointments, Collection $dueSessions): Collection
+    {
+        $booked = $appointments->whereNotNull('treatment_id')->whereNotIn('status', [AppointmentStatus::Cancelled, AppointmentStatus::NoShow]);
+        $unbooked = $dueSessions->reject(fn (PatientTreatment $due) => $booked->contains(
+            fn (Appointment $appointment) => $appointment->patient_id === $due->patient_id && $appointment->treatment_id === $due->treatment_id));
+
+        return $booked->map(fn (Appointment $a) => ['patient' => $a->patient, 'name' => $a->treatment->name, 'time' => $a->starts_at])->values()->toBase()
+            ->concat($unbooked->map(fn (PatientTreatment $t) => ['patient' => $t->patient, 'name' => $t->name.($t->teethLabel() ? ' · tooth '.$t->teethLabel() : ''), 'time' => null]));
     }
 }

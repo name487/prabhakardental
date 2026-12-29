@@ -13,8 +13,8 @@ use App\Models\MedicalCondition;
 use App\Models\Patient;
 use App\Models\Setting;
 use App\Models\Treatment;
+use App\Services\ConsultationService;
 use App\Services\PatientService;
-use App\Services\PrescriptionService;
 use App\Services\TimelineService;
 use App\Services\VisitService;
 use App\Support\Mobile;
@@ -118,7 +118,7 @@ class PatientController extends Controller
         return redirect()->route('patients.show', $patient)->with('status', "{$patient->name} registered as {$patient->patient_code}.");
     }
 
-    public function show(Request $request, Patient $patient, PrescriptionService $prescriptions): View
+    public function show(Request $request, Patient $patient, ConsultationService $consultations): View
     {
         AuditLog::record('viewed', 'Patient profile opened', $patient, $patient->id);
         $clinical = $request->user()->can('clinical.view');
@@ -138,6 +138,7 @@ class PatientController extends Controller
             'histories' => $patient->medicalHistories()->with(['conditions', 'recorder'])->latest('id')->limit(10)->get(),
             'consultations' => $clinical ? $patient->consultations()->with(['followUp.appointment', 'diagnoses', 'treatments.teeth', 'prescriptions' => fn ($q) => $q->with('items')->whereNotNull('approved_at')])->latest('id')->get() : collect(),
             'treatments' => $clinical ? $patient->treatments()->with(['teeth', 'sessions'])->latest('id')->get() : collect(),
+            'chart' => $clinical ? [...$consultations->chart($patient), 'showPrimary' => $patient->age() < 13] : null,
             'prescriptions' => $request->user()->can('prescriptions.print') ? $patient->prescriptions()->with('items')->whereNotNull('approved_at')->latest('id')->get() : collect(),
             'conditions' => MedicalCondition::query()->active()->orderBy('sort_order')->get(),
             'booking' => $request->user()->can('appointments.manage') ? [

@@ -16,7 +16,6 @@ use App\Models\Prescription;
 use App\Models\PrescriptionTemplate;
 use App\Models\Setting;
 use App\Models\ToothCondition;
-use App\Models\ToothRecord;
 use App\Models\Treatment;
 use App\Services\ConsultationService;
 use App\Services\PrescriptionService;
@@ -223,13 +222,8 @@ class ConsultationController extends Controller
     private function state(Consultation $consultation): array
     {
         $patient = $consultation->patient;
-        $treatments = $patient->treatments()->with(['teeth', 'sessions'])->latest('id')->get();
-        $billed = $patient->treatments()->unbilled()->pluck('id')->flip();
         $prescriptions = $consultation->prescriptions()->with('items.medicine')->latest('version')->get();
         $draft = $prescriptions->firstWhere('status', PrescriptionStatus::Draft);
-
-        $records = $patient->toothRecords()->with('condition')->latest('id')->get()->groupBy('tooth_number');
-        $diagnoses = $patient->diagnoses()->latest('id')->get();
 
         return [
             'draft' => $consultation->isDraft(),
@@ -237,27 +231,10 @@ class ConsultationController extends Controller
                 'complaint' => $consultation->complaint, 'findings' => $consultation->findings, 'treatment_plan' => $consultation->treatment_plan, 'notes' => $consultation->notes,
                 'follow_up_date' => $consultation->follow_up_date?->toDateString(), 'follow_up_reason' => $consultation->follow_up_reason,
             ],
-            'diagnoses' => $diagnoses->where('consultation_id', $consultation->id)->sortBy('id')->map(fn (PatientDiagnosis $d) => [
+            'diagnoses' => $consultation->diagnoses()->orderBy('id')->get()->map(fn (PatientDiagnosis $d) => [
                 'id' => $d->id, 'name' => $d->name, 'tooth' => $d->tooth_number, 'notes' => $d->notes,
             ])->values(),
-            'teeth' => (object) $records->map(fn ($rows) => [
-                'color' => $rows[0]->condition->color, 'symbol' => $rows[0]->condition->symbol, 'condition' => $rows[0]->condition->name,
-                'history' => $rows->map(fn (ToothRecord $r) => [
-                    'date' => $r->created_at->format('d M Y'), 'condition' => $r->condition->name,
-                    'surfaces' => implode('', $r->surfaces ?? []), 'notes' => $r->notes,
-                ])->values(),
-            ])->all(),
-            'toothDiagnoses' => (object) $diagnoses->whereNotNull('tooth_number')->groupBy('tooth_number')->map(fn ($rows) => $rows->map(fn (PatientDiagnosis $d) => [
-                'date' => $d->created_at->format('d M Y'), 'name' => $d->name,
-            ])->values())->all(),
-            'treatments' => $treatments->map(fn (PatientTreatment $t) => [
-                'id' => $t->id, 'name' => $t->name, 'description' => $t->description, 'teeth' => $t->teeth->pluck('tooth_number')->sort()->values(),
-                'treatment_date' => $t->treatment_date?->toDateString(), 'charges' => $t->charges, 'status' => $t->status->value,
-                'status_label' => $t->status->label(), 'sessions_planned' => $t->sessions_planned,
-                'next_session_date' => $t->next_session_date?->toDateString(), 'follow_up_date' => $t->follow_up_date?->toDateString(),
-                'billed' => ! $billed->has($t->id), 'current' => $t->consultation_id === $consultation->id,
-                'sessions' => $t->sessions->map(fn ($s) => ['number' => $s->session_number, 'date' => $s->performed_on->format('d M Y'), 'notes' => $s->notes])->values(),
-            ])->values(),
+            ...$this->consultations->chart($patient, $consultation),
             'prescription' => $draft ? $this->prescription($draft) : null,
             'prescriptions' => $prescriptions->where('status', '!=', PrescriptionStatus::Draft)->map(fn (Prescription $p) => $this->prescription($p))->values(),
             'warnings' => $draft ? $this->prescriptions->allergyWarnings($patient->loadMissing('latestHistory'), $draft->items->pluck('medicine')->filter()) : [],

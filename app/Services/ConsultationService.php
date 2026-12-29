@@ -11,9 +11,12 @@ use App\Models\Consultation;
 use App\Models\Diagnosis;
 use App\Models\FollowUp;
 use App\Models\Patient;
+use App\Models\PatientDiagnosis;
 use App\Models\PatientTreatment;
+use App\Models\ToothRecord;
 use App\Models\Treatment;
 use App\Models\User;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -195,5 +198,39 @@ class ConsultationService
                 'status' => FollowUpStatus::Pending, 'created_by' => $user->id,
             ]);
         }
+    }
+
+    /**
+     * Everything the dental chart shows: latest condition per tooth with its history, diagnoses and treatments.
+     *
+     * @return array{teeth: object, toothDiagnoses: object, treatments: Collection<int, array<string, mixed>>}
+     */
+    public function chart(Patient $patient, ?Consultation $consultation = null): array
+    {
+        $treatments = $patient->treatments()->with(['teeth', 'sessions'])->latest('id')->get();
+        $billed = $patient->treatments()->unbilled()->pluck('id')->flip();
+        $records = $patient->toothRecords()->with('condition')->latest('id')->get()->groupBy('tooth_number');
+        $diagnoses = $patient->diagnoses()->latest('id')->get();
+
+        return [
+            'teeth' => (object) $records->map(fn ($rows) => [
+                'color' => $rows[0]->condition->color, 'symbol' => $rows[0]->condition->symbol, 'condition' => $rows[0]->condition->name,
+                'history' => $rows->map(fn (ToothRecord $r) => [
+                    'date' => $r->created_at->format('d M Y'), 'condition' => $r->condition->name,
+                    'surfaces' => implode('', $r->surfaces ?? []), 'notes' => $r->notes,
+                ])->values(),
+            ])->all(),
+            'toothDiagnoses' => (object) $diagnoses->whereNotNull('tooth_number')->groupBy('tooth_number')->map(fn ($rows) => $rows->map(fn (PatientDiagnosis $d) => [
+                'date' => $d->created_at->format('d M Y'), 'name' => $d->name,
+            ])->values())->all(),
+            'treatments' => $treatments->map(fn (PatientTreatment $t) => [
+                'id' => $t->id, 'name' => $t->name, 'description' => $t->description, 'teeth' => $t->teeth->pluck('tooth_number')->sort()->values(),
+                'treatment_date' => $t->treatment_date?->toDateString(), 'charges' => $t->charges, 'status' => $t->status->value,
+                'status_label' => $t->status->label(), 'sessions_planned' => $t->sessions_planned,
+                'next_session_date' => $t->next_session_date?->toDateString(), 'follow_up_date' => $t->follow_up_date?->toDateString(),
+                'billed' => ! $billed->has($t->id), 'current' => $consultation !== null && $t->consultation_id === $consultation->id,
+                'sessions' => $t->sessions->map(fn ($s) => ['number' => $s->session_number, 'date' => $s->performed_on->format('d M Y'), 'notes' => $s->notes])->values(),
+            ])->values(),
+        ];
     }
 }

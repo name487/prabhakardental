@@ -136,22 +136,18 @@ class PatientTest extends ClinicTestCase
         $this->get('/visits/new')->assertForbidden();
     }
 
-    public function test_registration_needs_only_name_age_gender_and_consent(): void
+    public function test_mobile_number_is_mandatory_but_older_profiles_without_one_still_open(): void
     {
-        $this->actingAs($this->reception)->post('/patients', $this->patientForm(['mobile' => '']))->assertSessionHasNoErrors();
-        $patient = Patient::query()->sole();
-        $this->assertNull($patient->mobile);
-        $this->get("/patients/{$patient->id}")->assertOk()->assertSee('No mobile');
-        $this->get('/patients')->assertOk()->assertSee('No mobile');
-        $this->getJson('/patients/search?q=asha')->assertOk()->assertJsonPath('0.mobile', 'No mobile');
+        $this->actingAs($this->reception)->get('/patients/create')->assertOk()->assertSeeInOrder(['Mobile number', 'Registration date', 'Area / address']);
+        $this->post('/patients', $this->patientForm(['mobile' => '']))->assertSessionHasErrors('mobile');
+        $this->post('/patients', $this->patientForm(['mobile' => '123']))->assertSessionHasErrors('mobile');
+        $this->assertSame(0, Patient::query()->count());
 
+        $patient = Patient::factory()->create(['name' => 'Asha Test', 'mobile' => null]);
+        $this->get("/patients/{$patient->id}")->assertOk()->assertSee('No mobile');
+        $this->getJson('/patients/search?q=asha')->assertOk()->assertJsonPath('0.mobile', 'No mobile');
         $this->post("/patients/{$patient->id}/follow-ups", ['due_date' => today()->addDay()->toDateString(), 'reason' => 'Check'])->assertSessionHasNoErrors();
         $this->get('/follow-ups?tab=tomorrow')->assertOk()->assertSee('No mobile number is recorded');
-
-        // Two people without a number are not mistaken for each other.
-        $this->post('/patients', $this->patientForm(['mobile' => '', 'name' => 'Someone Else']))->assertSessionHasNoErrors();
-        $this->assertSame(2, Patient::query()->count());
-        $this->post('/patients', $this->patientForm(['mobile' => '123', 'name' => 'Wrong Number']))->assertSessionHasErrors('mobile');
     }
 
     public function test_registration_keeps_vitals_sensitivity_and_allergies(): void

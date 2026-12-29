@@ -134,6 +134,12 @@
 
     @if ($clinical)
     <div x-show="tab === 'clinical'" x-cloak class="space-y-5">
+        <script type="application/json" id="patient-chart">@json($chart, JSON_HEX_TAG | JSON_HEX_AMP)</script>
+        <section class="card" x-data="patientChart"><div class="card-head"><div><h2>Dental chart</h2><p class="hint mt-1">Click a tooth to see its record. Changes are made in a consultation.</p></div>
+            <div class="flex gap-2"><button type="button" class="chip chip-sm" :class="showPrimary && 'chip-on'" @click="showPrimary = !showPrimary">Milk teeth</button><button type="button" class="chip chip-sm" x-show="selected.length" x-cloak @click="selected = []">Clear</button></div></div>
+            <x-dental-chart :conditions="\App\Models\ToothCondition::query()->active()->orderBy('sort_order')->get()"/>
+            <template x-for="tooth in selected.filter((t) => !state.teeth[t] && !state.toothDiagnoses[t] && !toothTreatments(t).length)" :key="'n' + tooth"><p class="hint border-t border-slate-100 px-5 py-3" x-text="`Nothing recorded for tooth ${tooth}.`"></p></template>
+            <x-tooth-history/></section>
         <section class="card"><div class="card-head"><h2>Consultations</h2></div>
             @if ($consultations->isEmpty()) <x-empty>No consultations yet.</x-empty> @else
             <div class="overflow-x-auto"><table class="table"><thead><tr><th>Date</th><th>Complaint</th><th>Diagnosis</th><th>Status</th><th></th></tr></thead><tbody>
@@ -141,8 +147,8 @@
             </tbody></table></div>@endif</section>
         <section class="card"><div class="card-head"><h2>Treatments</h2></div>
             @if ($treatments->isEmpty()) <x-empty>No treatments yet.</x-empty> @else
-            <div class="overflow-x-auto"><table class="table"><thead><tr><th>Treatment</th><th>Tooth</th><th>Date</th><th>Sessions</th><th>Next session</th><th>Charges</th><th>Status</th></tr></thead><tbody>
-                @foreach ($treatments as $t)<tr><td>{{ $t->name }}</td><td>{{ $t->teethLabel() ?: '–' }}</td><td>{{ $t->treatment_date?->format('d M Y') ?? '–' }}</td><td>{{ $t->sessions->count() }} of {{ $t->sessions_planned }}</td><td>{{ $t->next_session_date?->format('d M Y') ?? '–' }}</td><td class="tabular-nums">@money($t->charges)</td><td><x-badge :status="$t->status"/></td></tr>@endforeach
+            <div class="overflow-x-auto"><table class="table"><thead><tr><th>Treatment</th><th>Tooth</th><th>Date</th><th>Sessions</th><th>Next session</th><th>Follow-up</th><th>Charges</th><th>Status</th></tr></thead><tbody>
+                @foreach ($treatments as $t)<tr><td>{{ $t->name }}@if ($t->description)<p class="hint">{{ $t->description }}</p>@endif</td><td>{{ $t->teethLabel() ?: '–' }}</td><td>{{ $t->treatment_date?->format('d M Y') ?? '–' }}</td><td>{{ $t->sessions->count() }} of {{ $t->sessions_planned }}</td><td>{{ $t->next_session_date?->format('d M Y') ?? '–' }}</td><td>{{ $t->follow_up_date?->format('d M Y') ?? '–' }}</td><td class="tabular-nums">@money($t->charges)</td><td><x-badge :status="$t->status"/></td></tr>@endforeach
             </tbody></table></div>@endif</section>
     </div>
     @endif

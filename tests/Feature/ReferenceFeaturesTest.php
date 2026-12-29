@@ -41,7 +41,7 @@ class ReferenceFeaturesTest extends ClinicTestCase
         $this->book($new, ['date' => '2026-06-03']);
         $this->book($repeat->patient, ['date' => '2026-06-03', 'time' => '15:00']);
         $this->get('/appointments?view=week&date=2026-06-03&show=repeat')->assertOk()->assertSee($repeat->patient->name)->assertDontSee('First Timer');
-        $this->actingAs($this->doctor)->get('/doctor')->assertOk()->assertSee('Next 7 days')->assertSee('First Timer')->assertSee('Visits today')->assertSee('Follow-ups booked');
+        $this->actingAs($this->doctor)->get('/doctor')->assertOk()->assertSee('Next 7 days')->assertSee('First Timer')->assertSee('billed');
     }
 
     public function test_doctor_adds_a_missing_treatment_and_medicine_on_the_spot(): void
