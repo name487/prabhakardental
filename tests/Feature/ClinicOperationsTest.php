@@ -146,6 +146,7 @@ class ClinicOperationsTest extends ClinicTestCase
     public function test_every_report_opens_and_exports(): void
     {
         $consultation = $this->consultation(Patient::factory()->create(['name' => '=1+1 Formula']));
+        $this->diagnose($consultation);
         $this->actingAs($this->doctor)->postJson("/consultations/{$consultation->id}/treatments", ['treatment_ids' => [$this->treatment('Dental Filling')->id], 'teeth' => [14], 'status' => 'completed']);
         $this->postJson("/consultations/{$consultation->id}/complete", ['reviewed' => true])->assertOk();
         $this->actingAs($this->reception)->post("/patients/{$consultation->patient_id}/invoices", ['consultation_charge' => 300, 'amount_paid' => 100, 'method' => 'cash']);

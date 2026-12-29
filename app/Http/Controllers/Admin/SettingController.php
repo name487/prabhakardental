@@ -30,6 +30,7 @@ class SettingController extends Controller
             'follow_up_consultation_fee' => ['required', 'numeric', 'between:0,999999'],
             'opening_time' => ['required', 'date_format:H:i'],
             'closing_time' => ['required', 'date_format:H:i', 'after:opening_time'],
+            'printed_hours' => ['nullable', 'string', 'max:120'],
             'slot_minutes' => ['required', 'integer', 'between:5,120'],
             'working_days' => ['required', 'array', 'min:1'], 'working_days.*' => ['integer', 'between:1,7'],
             'session_timeout_minutes' => ['required', 'integer', 'between:5,240'],

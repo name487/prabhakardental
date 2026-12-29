@@ -83,7 +83,7 @@
                             <dt>Vitals</dt><dd>{{ $v->vitals?->summary() ?: '–' }}</dd>
                             @foreach ($bills as $i)
                                 <dt>Items</dt><dd>{{ $i->items->map(fn ($item) => $item->description.' ('.\App\Support\Money::format($item->amount).')')->implode(', ') }}</dd>
-                                <dt>Bill</dt><dd><a class="link" href="{{ route('invoices.show', $i) }}">@money($i->total)</a> · paid @money($i->amount_paid) @if ((float) $i->balance() > 0)<x-badge tone="amber">Due @money($i->balance())</x-badge>@endif</dd>
+                                <dt>Bill</dt><dd><a class="link" href="{{ route('invoices.show', $i) }}">@money($i->total)</a> · paid @money($i->amount_paid){{ ($modes = $i->payments->whereNull('voided_at')->map(fn ($payment) => $payment->method->label())->unique()->implode(', ')) ? " ({$modes})" : '' }} @if ((float) $i->balance() > 0)<x-badge tone="amber">Due @money($i->balance())</x-badge>@endif</dd>
                             @endforeach
                             @if ($c?->followUp)<dt>Follow-up</dt><dd>{{ $c->followUp->appointment ? 'Booked for '.$c->followUp->appointment->starts_at->format('d M Y, h:i A') : 'Due '.$c->followUp->due_date->format('d M Y') }}</dd>@endif
                         </dl>

@@ -22,7 +22,7 @@
                     <span class="h-10 w-1.5 rounded-full" style="background: {{ $a->treatment?->color ?? '#94a3b8' }}"></span>
                     <span class="w-40 text-sm font-semibold tabular-nums">{{ $a->starts_at->format('h:i') }} – {{ $a->ends_at->format('h:i A') }}</span>
                     <div class="min-w-48 flex-1 text-sm"><a class="link" href="{{ route('patients.show', $a->patient) }}">{{ $a->patient->name }}</a> <span class="text-slate-500">{{ $a->patient->phoneLabel() }}</span><p class="hint">{{ collect([$a->treatment?->name, $a->complaint, $a->cancel_reason])->filter()->implode(' · ') ?: 'Consultation' }}</p></div>
-                    <x-badge :status="$a->type"/><x-badge :status="$a->status"/>
+                    @if ($a->patient->is_repeat)<x-badge tone="teal">Repeat</x-badge>@endif<x-badge :status="$a->type"/><x-badge :status="$a->status"/>
                     <div class="flex gap-2">@if ($a->status->value === 'booked' && $a->starts_at->isToday())<form method="post" action="{{ route('appointments.check-in', $a) }}">@csrf<button class="btn btn-primary btn-sm">Check in</button></form>@endif<a class="btn btn-secondary btn-sm" href="{{ route('patients.show', $a->patient) }}">Records</a><a class="btn btn-secondary btn-sm" href="{{ route('appointments.show', $a) }}">Manage</a></div>
                 </div>
             @empty <x-empty>No appointments on this day.</x-empty> @endforelse
@@ -58,8 +58,8 @@
                     @if ($day->gte(today()))<a class="rounded-md px-2 text-slate-400 hover:bg-slate-100 hover:text-brand-700" href="{{ route('appointments.create', ['date' => $day->toDateString()]) }}" aria-label="Book on {{ $day->format('d M') }}">+</a>@endif
                 </div>
                 @if ($list->isNotEmpty())<div class="load mb-1.5"><span style="width: {{ min(100, $list->count() / $peak * 100) }}%"></span></div>@endif
-                @foreach ($list->take(2) as $a)<a href="{{ route('appointments.show', $a) }}" class="mb-1 block truncate rounded-md px-1.5 py-0.5 text-xs tone-{{ $a->status->tone() }}" title="{{ $a->starts_at->format('h:i A') }} {{ $a->patient->name }} · {{ $a->treatment?->name ?? $a->type->label() }} · {{ $a->status->label() }}"><span class="font-semibold tabular-nums">{{ $a->starts_at->format('g:i') }}</span> {{ $a->patient->name }}</a>@endforeach
-                @if ($list->count() > 2)<a class="link px-1.5 text-xs" href="{{ route('appointments.index', ['view' => 'day', 'date' => $day->toDateString()]) }}">{{ $list->count() - 2 }} more</a>@endif
+                @foreach ($list->take(3) as $a)<a href="{{ route('appointments.show', $a) }}" class="mb-1 block truncate rounded-md px-1.5 py-0.5 text-xs tone-{{ $a->status->tone() }}" title="{{ $a->starts_at->format('h:i A') }} {{ $a->patient->name }} · {{ $a->treatment?->name ?? $a->type->label() }} · {{ $a->status->label() }}"><span class="font-semibold tabular-nums">{{ $a->starts_at->format('g:i') }}</span> {{ $a->patient->name }}</a>@endforeach
+                @if ($list->count() > 3)<a class="link px-1.5 text-xs" href="{{ route('appointments.index', ['view' => 'day', 'date' => $day->toDateString()]) }}">{{ $list->count() - 3 }} more</a>@endif
             </div>
         @endforeach
     </div></div>

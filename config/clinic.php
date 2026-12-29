@@ -20,6 +20,7 @@ return [
         'follow_up_consultation_fee' => '0',
         'opening_time' => '10:00',
         'closing_time' => '20:00',
+        'printed_hours' => '',
         'slot_minutes' => '30',
         'working_days' => '1,2,3,4,5,6',
         'session_timeout_minutes' => '15',
@@ -32,6 +33,18 @@ return [
         'whatsapp_access_token' => null,
         'reminder_days_before' => '1',
         'backup_retention_days' => '30',
+    ],
+
+    /*
+     | Drug families checked for allergies in addition to the keywords on each medicine, so that a medicine
+     | added without keywords still raises a warning.
+     */
+    'allergy_families' => [
+        ['allergy' => ['penicillin'], 'medicines' => ['penicillin', 'amoxicillin', 'amoxycillin', 'ampicillin', 'cloxacillin', 'clavulan', 'piperacillin']],
+        ['allergy' => ['nsaid'], 'medicines' => ['nsaid', 'ibuprofen', 'diclofenac', 'aceclofenac', 'ketorolac', 'naproxen', 'aspirin', 'mefenamic', 'nimesulide', 'piroxicam', 'etoricoxib']],
+        ['allergy' => ['local anaesthetic', 'local anesthetic'], 'medicines' => ['lignocaine', 'lidocaine', 'benzocaine', 'articaine', 'bupivacaine', 'mepivacaine', 'prilocaine']],
+        ['allergy' => ['sulfa', 'sulpha', 'sulfonamide'], 'medicines' => ['sulfa', 'sulpha', 'cotrimoxazole', 'co-trimoxazole']],
+        ['allergy' => ['metronidazole'], 'medicines' => ['metronidazole', 'tinidazole', 'ornidazole', 'secnidazole']],
     ],
 
     'secret_settings' => ['whatsapp_access_token'],

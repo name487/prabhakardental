@@ -43,6 +43,8 @@ class GuidedVisitTest extends ClinicTestCase
         $this->putJson("{$base}/details", ['complaint' => 'Tooth pain', 'treatment_plan' => 'Review in a week', 'follow_up_date' => '2026-06-09', 'follow_up_reason' => 'Review'])->assertOk();
         $this->postJson("{$base}/treatments", ['treatment_ids' => [$filling->id], 'teeth' => [16, 26], 'status' => 'completed'])->assertOk();
         $this->putJson("{$base}/prescription", ['clinical_advice' => 'Soft diet'])->assertOk();
+        $this->postJson("{$base}/complete", ['reviewed' => true])->assertUnprocessable()->assertJsonValidationErrors('diagnosis');
+        $this->diagnose($consultation);
         $this->postJson("{$base}/complete", ['reviewed' => true])->assertOk();
 
         $prescription = Prescription::query()->sole();
@@ -57,7 +59,7 @@ class GuidedVisitTest extends ClinicTestCase
             'date' => '2026-06-09', 'time' => '11:00', 'duration' => 30, 'type' => 'follow_up',
         ])->assertSessionHasNoErrors()->assertRedirect($base.'#followup');
         $this->assertSame(Appointment::query()->sole()->id, $followUp->refresh()->appointment_id);
-        $this->get($base)->assertSee('Next visit booked');
+        $this->get($base)->assertSee('Next visit booked')->assertSee('Visit complete for')->assertSee('Open bill PDF');
         $this->get("/patients/{$patient->id}")->assertOk()->assertSee('Dental Filling');
     }
 

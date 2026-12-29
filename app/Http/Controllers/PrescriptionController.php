@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\AppointmentStatus;
+use App\Enums\InvoiceStatus;
 use App\Enums\PrescriptionStatus;
 use App\Models\AuditLog;
 use App\Models\Prescription;
@@ -19,7 +21,13 @@ class PrescriptionController extends Controller
     {
         abort_if($prescription->status === PrescriptionStatus::Draft, 404, 'The prescription is not approved yet.');
         AuditLog::record('printed', 'Prescription '.$prescription->prescription_number.' printed or downloaded', $prescription, $prescription->patient_id);
-        $pdf = Pdf::loadView('pdf.prescription', ['prescription' => $prescription->load(['items', 'patient', 'doctor', 'consultation'])]);
+        $prescription->load(['items', 'patient', 'doctor', 'consultation.visit.invoices', 'consultation.followUp.appointment.treatment']);
+        $next = $prescription->consultation->followUp?->appointment;
+        $pdf = Pdf::loadView('pdf.prescription', [
+            'prescription' => $prescription,
+            'booked' => $next?->status === AppointmentStatus::Booked ? $next : null,
+            'bills' => $prescription->consultation->visit->invoices->where('status', '!=', InvoiceStatus::Cancelled)->pluck('invoice_number')->implode(', '),
+        ]);
         $name = str_replace('/', '-', $prescription->prescription_number).'.pdf';
 
         return $request->boolean('download') ? $pdf->download($name) : $pdf->stream($name);

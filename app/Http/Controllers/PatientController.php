@@ -128,7 +128,7 @@ class PatientController extends Controller
             'patient' => $patient,
             'clinical' => $clinical,
             'todayVisit' => $patient->visits()->whereDate('visit_date', today())->where('status', '!=', VisitStatus::Cancelled)->latest('id')->first(),
-            'visits' => $patient->visits()->with(['invoices.items', 'vitals'])->where('status', '!=', VisitStatus::Cancelled)->latest('visit_date')->latest('id')->limit(30)->get(),
+            'visits' => $patient->visits()->with(['invoices.items', 'invoices.payments', 'vitals'])->where('status', '!=', VisitStatus::Cancelled)->latest('visit_date')->latest('id')->limit(30)->get(),
             'outstanding' => $patient->outstandingBalance(),
             'deletable' => $request->user()->can('patients.delete') && ! $patient->hasRecords(),
             'appointments' => $patient->appointments()->with('treatment')->latest('starts_at')->limit(10)->get(),

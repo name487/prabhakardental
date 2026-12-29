@@ -39,7 +39,7 @@ class ConsultationController extends Controller
         AuditLog::record('viewed', 'Consultation opened', $consultation, $patient->id);
 
         return view('consultations.show', [
-            'consultation' => $consultation->load(['visit.invoices', 'addenda.recorder', 'followUp.appointment', 'doctor']),
+            'consultation' => $consultation->load(['visit.invoices', 'addenda.recorder', 'followUp.appointment.treatment', 'doctor']),
             'patient' => $patient,
             'past' => $patient->consultations()->with(['diagnoses', 'prescriptions' => fn ($q) => $q->with('items')->where('status', PrescriptionStatus::Approved)])
                 ->whereKeyNot($consultation->id)->latest('id')->get(),

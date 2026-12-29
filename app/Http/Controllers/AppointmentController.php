@@ -42,7 +42,7 @@ class AppointmentController extends Controller
 
         return view($request->hasHeader('X-Background') ? 'appointments.calendar-live' : 'appointments.index', [
             'view' => $view, 'date' => $date, 'days' => $days,
-            'byDay' => Appointment::query()->with(['patient', 'treatment'])
+            'byDay' => Appointment::query()->with(['patient' => fn ($query) => $query->withExists(['visits as is_repeat' => fn ($visits) => $visits->where('status', VisitStatus::Completed)]), 'treatment'])
                 ->where('starts_at', '>=', $from->copy()->startOfDay())->where('starts_at', '<=', $to->copy()->endOfDay())
                 ->when($request->integer('treatment'), fn ($query, $id) => $query->where('treatment_id', $id))
                 ->when($show === 'repeat', fn ($query) => $query->whereHas('patient.visits', fn ($visits) => $visits->where('status', VisitStatus::Completed)))

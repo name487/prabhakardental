@@ -12,6 +12,7 @@ use App\Models\PatientTreatment;
 use App\Models\Prescription;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class PrescriptionService
@@ -153,7 +154,7 @@ class PrescriptionService
             $words = [...$medicine->allergyKeywordList(), mb_strtolower($medicine->name)];
             foreach ($allergies as $allergy) {
                 $needle = mb_strtolower($allergy);
-                foreach ($words as $word) {
+                foreach ([...$words, ...$this->familyNames($words)] as $word) {
                     if (str_contains($needle, $word) || (mb_strlen($needle) >= 4 && str_contains($word, $needle))) {
                         $warnings[] = "Recorded allergy \"{$allergy}\" may conflict with {$medicine->name}.";
                         break;
@@ -163,6 +164,19 @@ class PrescriptionService
         }
 
         return array_values(array_unique($warnings));
+    }
+
+    /**
+     * What allergies to this medicine's drug family are usually called.
+     *
+     * @param  list<string>  $words
+     * @return list<string>
+     */
+    private function familyNames(array $words): array
+    {
+        return collect(config('clinic.allergy_families'))
+            ->filter(fn (array $family) => collect($words)->contains(fn (string $word) => Str::contains($word, $family['medicines'])))
+            ->flatMap(fn (array $family) => $family['allergy'])->values()->all();
     }
 
     /** Treatments worked on or planned at this consultation, for the printed prescription. */

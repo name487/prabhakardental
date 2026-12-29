@@ -5,10 +5,12 @@ namespace Tests\Feature;
 use App\Models\Appointment;
 use App\Models\AuditLog;
 use App\Models\Invoice;
+use App\Models\LookupOption;
 use App\Models\MedicalCondition;
 use App\Models\Medicine;
 use App\Models\Patient;
 use App\Models\PrescriptionTemplate;
+use App\Models\Setting;
 use App\Models\Treatment;
 use Tests\ClinicTestCase;
 
@@ -36,6 +38,7 @@ class ReferenceFeaturesTest extends ClinicTestCase
     public function test_calendar_can_show_only_repeat_patients(): void
     {
         $repeat = $this->consultation();
+        $this->diagnose($repeat);
         $this->actingAs($this->doctor)->postJson("/consultations/{$repeat->id}/complete", ['reviewed' => true])->assertOk();
         $new = Patient::factory()->create(['name' => 'First Timer']);
         $this->book($new, ['date' => '2026-06-03']);
@@ -121,5 +124,32 @@ class ReferenceFeaturesTest extends ClinicTestCase
         $this->get("/patients/{$patient->id}/summary")->assertOk()->assertSee($patient->patient_code)->assertSee('Today&#039;s vitals', false)->assertSee('Continue to billing');
         $this->assertTrue(AuditLog::query()->where('action', 'viewed')->where('patient_id', $patient->id)->exists());
         $this->actingAs($this->admin)->get("/patients/{$patient->id}/summary")->assertForbidden();
+    }
+
+    public function test_running_clinic_gains_the_new_starter_choices_once(): void
+    {
+        LookupOption::query()->where('value', 'Every 6 hours')->delete();
+        $migration = require database_path('migrations/2026_04_01_000001_add_starter_options.php');
+        $migration->up();
+        $migration->up();
+        $this->assertSame(1, LookupOption::query()->where('value', 'Every 6 hours')->count());
+        $this->assertSame(1, LookupOption::query()->where('value', '15 days')->count());
+    }
+
+    public function test_day_calendar_marks_repeat_patients_and_prescription_prints_the_booked_visit(): void
+    {
+        $consultation = $this->consultation();
+        $this->diagnose($consultation);
+        $base = "/consultations/{$consultation->id}";
+        $this->actingAs($this->doctor)->putJson("{$base}/details", ['follow_up_date' => '2026-06-09'])->assertOk();
+        $this->putJson("{$base}/prescription", ['clinical_advice' => 'Soft diet'])->assertOk();
+        $this->postJson("{$base}/complete", ['reviewed' => true])->assertOk();
+        $this->book($consultation->patient, ['date' => '2026-06-09', 'follow_up_id' => $consultation->refresh()->followUp->id]);
+
+        $this->actingAs($this->doctor)->get('/appointments?view=day&date=2026-06-09')->assertOk()->assertSee('Repeat</span>', false);
+        $this->get($base)->assertOk()->assertSee('Next visit: <strong>09 Jun 2026', false);
+        $this->get('/prescriptions/'.$consultation->prescriptions()->sole()->id.'/pdf')->assertOk();
+        Setting::put('printed_hours', '10 AM – 1 PM · 5 PM – 9 PM');
+        $this->get($base)->assertSee('10 AM – 1 PM · 5 PM – 9 PM');
     }
 }

@@ -9,6 +9,7 @@ use App\Models\Patient;
 use App\Models\Setting;
 use App\Models\Treatment;
 use App\Models\User;
+use App\Services\ConsultationService;
 use App\Services\VisitService;
 use Database\Seeders\LibrarySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -55,6 +56,11 @@ abstract class ClinicTestCase extends TestCase
     protected function diagnosis(string $name): Diagnosis
     {
         return Diagnosis::query()->where('name', $name)->firstOrFail();
+    }
+
+    protected function diagnose(Consultation $consultation, string $name = 'Dental Caries'): void
+    {
+        app(ConsultationService::class)->addDiagnoses($consultation, [$this->diagnosis($name)->id], [], null, $this->doctor);
     }
 
     /** @return array<string, mixed> */

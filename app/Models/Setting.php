@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Crypt;
 
 class Setting extends Model
@@ -61,6 +62,12 @@ class Setting extends Model
     public static function flush(): void
     {
         self::$cache = null;
+    }
+
+    /** Clinic hours as printed, e.g. morning and evening sittings. Falls back to the booking hours. */
+    public static function printedHours(): string
+    {
+        return self::get('printed_hours') ?: Carbon::parse((string) self::get('opening_time'))->format('g:i A').' – '.Carbon::parse((string) self::get('closing_time'))->format('g:i A');
     }
 
     /** The notice shown to patients, and the exact text stored with each consent. */

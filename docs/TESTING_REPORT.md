@@ -6,8 +6,8 @@ Date: 29 December 2026. All testing used invented records in throwaway databases
 
 | What | How | Result |
 |---|---|---|
-| Automated tests on SQLite | 79 PHPUnit tests, final code | 79 passed |
-| Automated tests on MariaDB 10.11 | Same suite, final code | 79 passed |
+| Automated tests on SQLite | 82 PHPUnit tests, final code | 82 passed |
+| Automated tests on MariaDB 10.11 | Same suite, final code | 82 passed |
 | Automated tests on PostgreSQL 16 | The 57 tests before the guided visit redesign | 57 passed |
 | Upgrade of an existing database | Previous version migrated forward, back and forward on MariaDB | Passed |
 | Whole clinic day in a real browser | Playwright, Chromium, 1366 px, tablet and phone width, light and dark, on SQLite | Passed, no console errors |

@@ -201,8 +201,14 @@ export default (cfg, api, prescriptionEditor) => {
             this.go('prescription');
             return true;
         },
+        diagnosisMissing() {
+            if (!this.state.draft || this.state.diagnoses.length) return false;
+            this.error = this.diagnosisTerm.trim() ? 'Press Enter in the diagnosis box to add what you typed.' : 'Add a diagnosis before continuing.';
+            this.go('chart');
+            return true;
+        },
         async complete() {
-            if (this.medicineLeftOut()) return;
+            if (this.diagnosisMissing() || this.medicineLeftOut()) return;
             if (!(await this.flush())) return;
             // Reloading brings in the follow-up and billing choices that exist only once the visit is saved.
             if (await this.send('POST', 'complete', { reviewed: this.reviewed })) { this.saveState = 'saved'; window.location.reload(); }

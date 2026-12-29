@@ -15,6 +15,7 @@
 | Age | Stored as an estimated date of birth, so it stays right in later years. |
 | Mobile number | Required for every patient; a child can use a parent's number. Older profiles without one still open, and ask for it when next edited. |
 | Duplicates | The same mobile, or the same name with a birth year within two years, shows a warning. Staff may still continue, since families share phones. |
+| Diagnosis | Required before a visit can be saved. **No Abnormality Detected** and **Post-treatment Review** cover visits without a new problem. |
 | Finished consultations | Locked. Corrections are dated addenda, or a numbered prescription revision. |
 | Invoices | A treatment cannot be billed twice. Only an administrator can void a payment or cancel an invoice, with a reason. No GST is calculated. |
 | Reception and prescriptions | Reception cannot print prescriptions unless an administrator allows it. |
@@ -24,7 +25,7 @@
 ## Clinical safety
 
 - The software never diagnoses or prescribes. The doctor selects everything and must approve it before anything can be printed.
-- Allergy warnings compare recorded allergies with keywords on each medicine. **No warning does not mean a medicine is safe.** Drug interactions, pregnancy, kidney disease and dose limits are not checked.
+- Allergy warnings compare recorded allergies with keywords on each medicine and with five common drug families (penicillins, NSAIDs, local anaesthetics, sulfa drugs, metronidazole). **No warning does not mean a medicine is safe.** Drug interactions, pregnancy, kidney disease and dose limits are not checked.
 - The starter medicine list is a convenience. The doctor must review it before use.
 - PDFs print English and European scripts and ₹. Hindi and other Indian scripts do not print correctly.
 

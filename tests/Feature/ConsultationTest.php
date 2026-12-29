@@ -83,6 +83,7 @@ class ConsultationTest extends ClinicTestCase
         $history = $patient->medicalHistories()->create(['recorded_by' => $this->reception->id]);
         $history->conditions()->attach(MedicalCondition::query()->where('name', 'Penicillin')->value('id'));
         $consultation = $this->consultation($patient);
+        $this->diagnose($consultation);
         $base = "/consultations/{$consultation->id}";
         $this->actingAs($this->doctor);
 
@@ -95,9 +96,22 @@ class ConsultationTest extends ClinicTestCase
         $this->postJson("{$base}/complete", ['reviewed' => true])->assertOk();
     }
 
+    public function test_allergy_warning_covers_the_drug_family_of_a_medicine_without_keywords(): void
+    {
+        $patient = Patient::factory()->create();
+        $history = $patient->medicalHistories()->create(['recorded_by' => $this->reception->id]);
+        $history->conditions()->attach(MedicalCondition::query()->where('name', 'NSAIDs')->value('id'));
+        $base = '/consultations/'.$this->consultation($patient)->id;
+        $ketorolac = Medicine::query()->create(['name' => 'Ketorolac', 'strength' => '10 mg', 'is_active' => true]);
+        $this->actingAs($this->doctor)->putJson("{$base}/prescription", ['items' => [$this->item($ketorolac)]])->assertJsonCount(1, 'state.warnings');
+        $this->putJson("{$base}/prescription", ['items' => [$this->item($this->medicine('Azithromycin'))]])->assertJsonCount(0, 'state.warnings');
+    }
+
     public function test_medicine_without_a_dose_cannot_be_approved(): void
     {
-        $base = '/consultations/'.$this->consultation()->id;
+        $consultation = $this->consultation();
+        $this->diagnose($consultation);
+        $base = "/consultations/{$consultation->id}";
         $this->actingAs($this->doctor)->putJson("{$base}/prescription", ['items' => [['medicine_id' => $this->medicine('Paracetamol')->id, 'dosage' => '1 tablet']]])->assertOk();
         $this->postJson("{$base}/complete", ['reviewed' => true])->assertUnprocessable()->assertJsonValidationErrors('prescription');
     }
@@ -105,6 +119,7 @@ class ConsultationTest extends ClinicTestCase
     public function test_prescription_revision_keeps_the_original(): void
     {
         $consultation = $this->consultation();
+        $this->diagnose($consultation);
         $base = "/consultations/{$consultation->id}";
         $this->actingAs($this->doctor)->putJson("{$base}/prescription", ['items' => [$this->item($this->medicine('Paracetamol'))]]);
         $this->postJson("{$base}/complete", ['reviewed' => true])->assertOk();

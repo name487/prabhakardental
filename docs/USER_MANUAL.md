@@ -45,8 +45,8 @@ A wrong payment or invoice can only be reversed by an administrator, who gives a
 
 Everything saves as you go; wait for **All changes saved** before closing the page. The patient's allergies, vital signs and medicines stay beside every step.
 
-3. **Consultation**. Everything is on one page. Tap or type the complaint, tap the teeth involved, and mark their condition. **Numbers only** swaps the drawing for a compact row of numbers. Then add findings, diagnosis and treatment. With no tooth selected, a diagnosis is general. Type a diagnosis that is not listed and press Enter to add it. Treatments are added as **Done today** unless you choose another status; one that needs several sittings is added as in progress. **Record session** notes what was done. The treatment plan is printed on the prescription.
-4. **Prescription**. Choose or type a medicine; its usual dose is filled in. **Check it**, press **Add to prescription**, or use one of your templates. If an allergy matches, you must review the warning. The absence of a warning is not a safety check. If a medicine or treatment is missing, press **Add a medicine that is not listed** or **Add new treatment**. Give a new medicine its allergy keywords, or only its own name is compared with the patient's allergies.
+3. **Consultation**. Everything is on one page. Tap or type the complaint, tap the teeth involved, and mark their condition. **Numbers only** swaps the drawing for a compact row of numbers. Then add findings, diagnosis and treatment. With no tooth selected, a diagnosis is general. At least one diagnosis is required to save the visit; for a check-up, choose **No Abnormality Detected** or **Post-treatment Review**. Type a diagnosis that is not listed and press Enter to add it. Treatments are added as **Done today** unless you choose another status; one that needs several sittings is added as in progress. **Record session** notes what was done. The treatment plan is printed on the prescription.
+4. **Prescription**. Choose or type a medicine; its usual dose is filled in. **Check it**, press **Add to prescription**, or use one of your templates. If an allergy matches, you must review the warning. Common drug families are checked too: an NSAID allergy also warns for ketorolac. The absence of a warning is not a safety check. If a medicine or treatment is missing, press **Add a medicine that is not listed** or **Add new treatment**. Give a new medicine its allergy keywords, or only its own name is compared with the patient's allergies.
 5. **Save & print**. Read the preview, set when the next visit is due, tick that you approve, and press **Save visit**. Then print the prescription and bill anything still open.
 6. **Follow-up**. Book the next visit now, or finish. If you do not book, the due date stays on the follow-up list.
 
@@ -66,7 +66,7 @@ Users, Clinic settings, Audit log and Backups are in the menu under your initial
 | **Reports** | Charts, and ten detailed reports. Choose dates, then export to Excel or PDF. |
 | **Catalog** | Treatment prices, and all the lists above. A new price does not alter existing treatments or invoices. |
 | **Users** | Add people, reset passwords, switch off leavers. A new person must choose their own password at first sign-in. |
-| **Clinic settings** | Details and logo for printing, hours, charges, numbering, privacy notice, sign-out time, WhatsApp. |
+| **Clinic settings** | Details and logo for printing, booking hours and printed hours, charges, numbering, privacy notice, sign-out time, WhatsApp. |
 | **Audit log** | Who did what and when. Filter by person, action, date or patient ID. |
 | **Backups** | Back up now, download, restore. See [Backup and restore](BACKUP_AND_RESTORE.md). |
 

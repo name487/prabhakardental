@@ -44,6 +44,7 @@ class LibrarySeeder extends Seeder
             'Tooth Structure' => ['Tooth Fracture', 'Dental Attrition', 'Dental Erosion', 'Missing Tooth'],
             'Alignment & Eruption' => ['Impacted Tooth', 'Malocclusion'],
             'Soft Tissue' => ['Oral Ulcers'],
+            'General' => ['No Abnormality Detected', 'Post-treatment Review'],
         ];
         foreach ($groups as $category => $names) {
             foreach ($names as $name) {
@@ -136,10 +137,10 @@ class LibrarySeeder extends Seeder
             'complaint' => ['Tooth pain', 'Swelling', 'Bleeding gums', 'Sensitivity to hot or cold', 'Broken tooth', 'Loose tooth', 'Bad breath', 'Mouth ulcer', 'Missing teeth', 'Crooked teeth', 'Routine check-up', 'Cleaning', 'Discoloured teeth'],
             'finding' => ['Tender on percussion', 'Deep caries', 'Swelling present', 'Pus discharge', 'Bleeding on probing', 'Calculus present', 'Tooth mobility', 'Good oral hygiene', 'Poor oral hygiene', 'X-ray advised'],
             'dosage' => ['1 tablet', '2 tablets', 'Half tablet', '1 capsule', '5 ml', '10 ml', 'Apply thin layer', 'Pea-sized amount'],
-            'frequency' => ['Once a day (1-0-0)', 'At bedtime (0-0-1)', 'Twice a day (1-0-1)', 'Three times a day (1-1-1)', 'Four times a day', 'Only when needed for pain'],
-            'duration' => ['1 day', '3 days', '5 days', '7 days', '10 days', '14 days', '1 month'],
+            'frequency' => ['Once a day (1-0-0)', 'At bedtime (0-0-1)', 'Twice a day (1-0-1)', 'Three times a day (1-1-1)', 'Four times a day', 'Only when needed for pain', 'Every 6 hours', 'SOS (only if needed)', 'Apply 3 times a day', 'Rinse twice a day'],
+            'duration' => ['1 day', '3 days', '5 days', '7 days', '10 days', '14 days', '15 days', '1 month'],
             'instruction' => ['Complete the full course', 'Take with a full glass of water', 'Do not take on an empty stomach', 'Rinse for 30 seconds and spit out', 'Avoid alcohol during and for 3 days after', 'Stop and call us if you get a rash'],
-            'advice' => ['Warm salt-water rinses 3 times a day', 'Soft diet for 24 hours', 'Avoid hot food and drinks today', 'Do not chew on the treated side', 'Do not rinse or spit for 24 hours', 'Brush twice a day with fluoride toothpaste', 'Floss daily', 'Avoid smoking and tobacco', 'Reduce sugary food and drinks', 'Call the clinic if pain or swelling increases'],
+            'advice' => ['Warm salt-water rinses 3 times a day', 'Soft diet for 24 hours', 'Avoid hot food and drinks today', 'Do not chew on the treated side', 'Do not rinse or spit for 24 hours', 'Brush twice a day with fluoride toothpaste', 'Floss daily', 'Avoid smoking and tobacco', 'Reduce sugary food and drinks', 'Call the clinic if pain or swelling increases', 'Do not eat or drink for 1 hour', 'Apply an ice pack on the cheek, 10 minutes at a time', 'Avoid hot food and drinks for 24 hours', 'Complete the full antibiotic course', 'Use a soft brush on the treated area', 'Call the clinic if bleeding does not stop in 1 hour'],
             'cancel_reason' => ['Patient request', 'Patient unwell', 'Doctor unavailable', 'Booked by mistake'],
             'contact_outcome' => ['Confirmed', 'No answer', 'Will call back', 'Asked to reschedule', 'Declined', 'Wrong number', 'Message sent'],
         ];

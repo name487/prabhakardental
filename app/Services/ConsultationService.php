@@ -147,6 +147,10 @@ class ConsultationService
             $consultation = Consultation::query()->lockForUpdate()->findOrFail($consultation->id);
             $this->ensureDraft($consultation);
 
+            if ($consultation->diagnoses()->doesntExist()) {
+                throw ValidationException::withMessages(['diagnosis' => 'Add a diagnosis before saving the visit.']);
+            }
+
             $draft = $this->prescriptions->draft($consultation);
             if ($draft) {
                 $draft->follow_up_date = $consultation->follow_up_date;

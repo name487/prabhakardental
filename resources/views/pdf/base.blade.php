@@ -12,6 +12,6 @@ table { width: 100%; border-collapse: collapse; } td, th { vertical-align: top; 
 .grid th { background: #0d6a6f; color: #fff; font-size: 8.5pt; padding: 5px 7px; } .grid td { padding: 6px 7px; border-bottom: 1px solid #cbd5e1; } .grid tr { page-break-inside: avoid; }
 h2 { font-size: 10pt; margin: 12px 0 4px; color: #0d6a6f; } .total td { font-weight: bold; } .foot { margin-top: 18px; font-size: 8pt; color: #64748b; } .pre { white-space: pre-line; }
 </style></head><body>
-<table class="head"><tr>@if ($s('clinic_logo'))<td style="width:62px"><img src="{{ $s('clinic_logo') }}" style="max-width:54px;max-height:54px" alt=""></td>@endif<td><div class="clinic">{{ $s('clinic_name') }}</div><div class="muted">{{ $s('clinic_address') }}</div><div class="muted">{{ collect([$s('clinic_phone') ? 'Phone: '.$s('clinic_phone') : null, $s('clinic_email')])->filter()->implode('  |  ') }}</div></td><td class="right">@yield('right')</td></tr></table>
+<table class="head"><tr>@if ($s('clinic_logo'))<td style="width:62px"><img src="{{ $s('clinic_logo') }}" style="max-width:54px;max-height:54px" alt=""></td>@endif<td><div class="clinic">{{ $s('clinic_name') }}</div><div class="muted">{{ $s('clinic_address') }}</div><div class="muted">{{ collect([$s('clinic_phone') ? 'Phone: '.$s('clinic_phone') : null, $s('clinic_email')])->filter()->implode('  |  ') }}</div><div class="muted">{{ \App\Models\Setting::printedHours() }}</div></td><td class="right">@yield('right')</td></tr></table>
 @yield('content')
 </body></html>
