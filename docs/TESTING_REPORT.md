@@ -15,7 +15,7 @@ Date: 29 December 2026. All testing used invented records in throwaway databases
 | Backup from MariaDB restored into PostgreSQL | Command line | All 306 records restored, encrypted fields readable |
 | Damaged backup file | One byte changed | Refused, nothing altered |
 | Administrator creation and reset | Real terminal session | Works; weak password refused |
-| Docker stack | Built and started; HTTPS, redirect, sign-in, admin pages, backup, scheduler, rebuild with data kept | Passed, with the exception below |
+| Docker stack | Built from the supplied Dockerfile and started, with MariaDB 11.4. The whole browser run over HTTPS, then Excel export, a prescription PDF with a transparent logo, backup, scheduler, and a rebuild with data kept | Passed, no server errors |
 | Known vulnerabilities | `composer audit`, `npm audit` (production packages) | None found |
 
 After the MariaDB and PostgreSQL runs, the Excel library was replaced with a patched version. The full SQLite suite and an exported file were checked again after that.
@@ -36,7 +36,6 @@ Reception registers a patient, sees the duplicate warning, checks them in, recor
 
 ## Not tested
 
-- **The Docker image exactly as shipped.** The test network blocked Debian's package server, so the image was built without the `gd`, `zip` and `pdo_pgsql` extensions. Excel export and logo printing were therefore tested outside Docker only. Export one Excel report and print one prescription with the logo after the first deployment.
 - **A public HTTPS certificate.** Local certificates were used.
 - **WhatsApp.** Checked against a simulated service, never Meta's real one.
 - Oracle MySQL 8 (MariaDB was used), Safari, Firefox, physical tablets and printers.
