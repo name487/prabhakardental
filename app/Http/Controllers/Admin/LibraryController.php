@@ -41,9 +41,9 @@ class LibraryController extends Controller
 
         return [
             'diagnoses' => ['title' => 'Diagnoses', 'hint' => 'Shown on the consultation screen.', 'model' => Diagnosis::class, 'ability' => 'libraries.clinical',
-                'columns' => ['name', 'category', 'description'], 'fields' => compact('name', 'category', 'description')],
+                'columns' => ['name', 'description'], 'fields' => compact('name', 'category', 'description')],
             'medicines' => ['title' => 'Medicines', 'hint' => 'The usual dose is filled in when the doctor picks a medicine and can be changed each time.', 'model' => Medicine::class, 'ability' => 'libraries.clinical',
-                'columns' => ['name', 'strength', 'form', 'dosage', 'frequency', 'duration', 'food_timing'], 'fields' => [
+                'columns' => ['name', 'dosage', 'frequency', 'duration', 'food_timing'], 'fields' => [
                     'name' => $name,
                     'strength' => ['label' => 'Strength', 'type' => 'text', 'rules' => ['nullable', 'string', 'max:60']],
                     'form' => ['label' => 'Form', 'type' => 'suggest', 'rules' => ['nullable', 'string', 'max:40']],
@@ -51,7 +51,7 @@ class LibraryController extends Controller
                     'dosage' => ['label' => 'Usual dosage', 'type' => 'lookup:dosage', 'rules' => $short],
                     'frequency' => ['label' => 'Usual frequency', 'type' => 'lookup:frequency', 'rules' => $short],
                     'duration' => ['label' => 'Usual duration', 'type' => 'lookup:duration', 'rules' => $short],
-                    'food_timing' => ['label' => 'Food', 'type' => 'select', 'rules' => ['nullable', Rule::enum(FoodTiming::class)], 'options' => collect(FoodTiming::cases())->mapWithKeys(fn ($t) => [$t->value => $t->label()])->all()],
+                    'food_timing' => ['label' => 'Timing', 'type' => 'select', 'rules' => ['nullable', Rule::enum(FoodTiming::class)], 'options' => collect(FoodTiming::cases())->mapWithKeys(fn ($t) => [$t->value => $t->label()])->all()],
                     'instructions' => ['label' => 'Instructions', 'type' => 'lookup:instruction', 'rules' => ['nullable', 'string', 'max:250']],
                     'allergy_keywords' => ['label' => 'Allergy keywords', 'type' => 'text', 'rules' => ['nullable', 'string', 'max:250'], 'help' => 'Comma separated, e.g. penicillin, amoxicillin. The doctor is warned when a recorded allergy matches.'],
                 ]],
@@ -63,16 +63,16 @@ class LibraryController extends Controller
                     'sort_order' => $order,
                 ]],
             'tooth-conditions' => ['title' => 'Tooth conditions', 'hint' => 'Colours and symbols on the dental chart.', 'model' => ToothCondition::class, 'ability' => 'libraries.clinical',
-                'columns' => ['color', 'symbol', 'name'], 'fields' => [
+                'columns' => ['name', 'symbol'], 'fields' => [
                     'name' => $name, 'symbol' => ['label' => 'Symbol', 'type' => 'text', 'rules' => ['required', 'string', 'max:4']], 'color' => $color, 'sort_order' => $order,
                 ]],
             'options' => ['title' => 'Drop-down options', 'hint' => 'Choices for complaints, dosage, frequency, duration, advice and similar lists.', 'model' => LookupOption::class, 'ability' => 'libraries.clinical',
-                'columns' => ['group', 'value', 'sort_order'], 'fields' => [
+                'columns' => ['value', 'group', 'sort_order'], 'fields' => [
                     'group' => ['label' => 'List', 'type' => 'select', 'rules' => ['required', Rule::in(array_keys(self::groups()))], 'options' => self::groups()],
                     'value' => ['label' => 'Option', 'type' => 'text', 'rules' => ['required', 'string', 'max:250']], 'sort_order' => $order,
                 ]],
             'treatments' => ['title' => 'Treatments & prices', 'hint' => 'New prices apply to treatments added from now on.', 'model' => Treatment::class, 'ability' => 'libraries.pricing',
-                'columns' => ['color', 'name', 'category', 'price', 'per_tooth', 'default_sessions', 'duration_minutes'], 'fields' => [
+                'columns' => ['name', 'price', 'per_tooth', 'default_sessions', 'duration_minutes'], 'fields' => [
                     'name' => $name, 'category' => $category, 'description' => $description,
                     'price' => ['label' => 'Price (₹)', 'type' => 'money', 'rules' => ['required', 'numeric', 'between:0,9999999']],
                     'per_tooth' => ['label' => 'Priced per tooth', 'type' => 'checkbox', 'rules' => ['boolean'], 'help' => 'When ticked, each selected tooth becomes its own treatment.'],

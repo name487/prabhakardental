@@ -26,7 +26,7 @@ class AppointmentController extends Controller
     public function index(Request $request): View
     {
         $request->validate(['date' => ['nullable', 'date_format:Y-m-d'], 'view' => ['nullable', Rule::in(['day', 'week', 'month'])], 'treatment' => ['nullable', 'integer'], 'show' => ['nullable', Rule::in(['follow_up', 'new', 'repeat'])]]);
-        $view = $request->input('view', 'day');
+        $view = $request->input('view', 'week');
         $date = Carbon::parse($request->input('date', today()->toDateString()));
         [$from, $to] = match ($view) {
             'day' => [$date->copy(), $date->copy()],

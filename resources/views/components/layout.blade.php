@@ -34,14 +34,14 @@
 </head>
 <body>
 <header class="sticky top-0 z-30 border-b border-slate-200 bg-white">
-    <div class="mx-auto flex max-w-[88rem] flex-wrap items-center gap-x-4 px-4 lg:flex-nowrap lg:px-6">
+    <div class="mx-auto flex flex-wrap items-center gap-x-4 px-4 lg:flex-nowrap {{ $wide ? 'max-w-[88rem]' : 'max-w-[75rem]' }}">
         <a href="{{ route('home') }}" class="flex min-w-0 items-center gap-3 py-2.5">
             @if ($logo = \App\Models\Setting::get('clinic_logo'))
                 <img src="{{ $logo }}" alt="" class="size-9 shrink-0 rounded-lg bg-[#fff] object-contain p-0.5">
             @else
                 <span class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand-600 text-white"><x-icon name="tooth" class="size-5"/></span>
             @endif
-            <span class="min-w-0 leading-tight"><span class="block truncate font-display font-semibold text-slate-900">{{ $clinic }}</span>@if ($doctor)<span class="block truncate text-xs text-slate-500">{{ collect([$doctor->name, $doctor->qualifications])->filter()->implode(' · ') }}</span>@endif</span>
+            <span class="min-w-0 leading-tight"><span class="block truncate font-display text-[1.08rem] font-bold text-slate-900">{{ $clinic }}</span>@if ($doctor)<span class="block truncate text-xs text-slate-500">{{ collect([$doctor->name, $doctor->qualifications])->filter()->implode(' · ') }}</span>@endif</span>
         </a>
         <nav class="order-last -mx-1 flex w-full gap-0.5 overflow-x-auto pb-2 lg:order-none lg:mx-0 lg:ml-auto lg:w-auto lg:pb-0" aria-label="Main">
             @foreach ($nav as [, $label, $target, $match])
@@ -50,7 +50,8 @@
             @endforeach
         </nav>
         <div class="ml-auto flex shrink-0 items-center gap-2 lg:ml-0">
-            <span id="live-status"></span>
+            <span id="live-status" class="flex items-center gap-1.5 text-xs whitespace-nowrap text-slate-500" role="status"></span>
+            <form method="post" action="{{ route('logout') }}" class="hidden xl:block">@csrf<button class="nav-item px-2 text-[13px] font-semibold">Sign out</button></form>
             <div class="relative" x-data="{ open: false }" @click.outside="open = false" @keydown.escape="open = false">
                 <button type="button" class="avatar hover:bg-brand-200" @click="open = !open" :aria-expanded="open" aria-label="Account menu for {{ $user->name }}">{{ collect(explode(' ', str_replace('Dr. ', '', $user->name)))->filter()->take(2)->map(fn ($part) => mb_strtoupper(mb_substr($part, 0, 1)))->implode('') }}</button>
                 <div x-show="open" x-cloak class="rise absolute top-full right-0 z-50 mt-2 w-60 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl">
@@ -65,7 +66,7 @@
         </div>
     </div>
 </header>
-<main class="mx-auto w-full p-4 lg:p-6 {{ $wide ? 'max-w-[88rem]' : 'max-w-[75rem]' }}">
+<main class="mx-auto w-full px-4 py-5 lg:py-6 {{ $wide ? 'max-w-[88rem]' : 'max-w-[75rem]' }}">
     <x-flash/>
     {{ $slot }}
 </main>

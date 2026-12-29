@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\AppointmentStatus;
 use App\Enums\FollowUpStatus;
+use App\Enums\InvoiceStatus;
 use App\Enums\TreatmentStatus;
 use App\Enums\VisitStatus;
 use App\Enums\VisitType;
@@ -46,7 +47,7 @@ class DashboardController extends Controller
                 ['Follow-up patients', $present->where('type', VisitType::FollowUp)->count(), 'violet'],
                 ['Waiting', $visits->where('status', VisitStatus::Waiting)->count(), 'amber'],
                 ['Completed', $visits->where('status', VisitStatus::Completed)->count(), 'green'],
-                ['Upcoming appointments', Appointment::query()->where('status', AppointmentStatus::Booked)->where('starts_at', '>=', now())->count(), 'gray'],
+                ['Upcoming', Appointment::query()->where('status', AppointmentStatus::Booked)->where('starts_at', '>=', now())->count(), 'gray'],
             ],
         ]);
     }
@@ -57,7 +58,7 @@ class DashboardController extends Controller
         $appointments = Appointment::query()->with(['patient', 'treatment', 'visit.consultation'])->whereDate('starts_at', today())->orderBy('starts_at')->get();
         $sessions = PatientTreatment::query()->with(['patient', 'teeth'])->whereIn('status', [TreatmentStatus::Planned, TreatmentStatus::InProgress]);
         $overdue = FollowUp::query()->with('patient')->whereIn('status', FollowUpStatus::open())->whereDate('due_date', '<', today())->orderBy('due_date');
-        $scheduled = $appointments->whereNotNull('treatment_id')->where('status', '!=', AppointmentStatus::Cancelled);
+        $present = $visits->where('status', '!=', VisitStatus::Cancelled);
 
         return view($request->hasHeader('X-Background') ? 'dashboard.doctor-live' : 'dashboard.doctor', [
             'visits' => $visits,
@@ -65,15 +66,14 @@ class DashboardController extends Controller
             'upcoming' => Appointment::query()->with(['patient', 'treatment'])->where('status', AppointmentStatus::Booked)
                 ->whereDate('starts_at', '>', today())->whereDate('starts_at', '<=', today()->addDays(7))->orderBy('starts_at')->get(),
             'pendingSessions' => (clone $sessions)->orderByRaw('next_session_date is null')->orderBy('next_session_date')->limit(8)->get(),
+            'pendingCount' => $sessions->count(),
             'overdue' => (clone $overdue)->limit(8)->get(),
+            'overdueCount' => $overdue->count(),
             'stats' => [
-                ["Today's appointments", $appointments->where('status', '!=', AppointmentStatus::Cancelled)->count(), 'teal'],
-                ['New patients', $visits->where('status', '!=', VisitStatus::Cancelled)->where('type', VisitType::New)->count(), 'blue'],
-                ['Follow-up patients', $visits->where('status', '!=', VisitStatus::Cancelled)->where('type', VisitType::FollowUp)->count(), 'violet'],
-                ['Waiting', $visits->where('status', VisitStatus::Waiting)->count(), 'amber'],
-                ['Scheduled treatments', $scheduled->count(), 'green'],
-                ['Pending sessions', $sessions->count(), 'gray'],
-                ['Overdue follow-ups', $overdue->count(), 'red'],
+                ['Appointments today', $appointments->where('status', '!=', AppointmentStatus::Cancelled)->count(), 'teal'],
+                ['Visits today', $present->count(), 'teal'],
+                ['Billed today', $present->filter(fn (Visit $visit) => $visit->invoices->contains('status', '!=', InvoiceStatus::Cancelled))->count(), 'teal'],
+                ['Follow-ups booked', $present->filter(fn (Visit $visit) => $visit->consultation?->followUp?->appointment_id)->count(), 'teal'],
             ],
         ]);
     }

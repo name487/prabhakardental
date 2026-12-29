@@ -10,7 +10,7 @@
 <div class="mb-4"><x-stats :stats="[
     ['Scheduled', $all->whereIn('status', [AppointmentStatus::Booked, AppointmentStatus::CheckedIn])->count(), 'teal'],
     ['Completed', $all->where('status', AppointmentStatus::Completed)->count(), 'green'],
-    ['Cancelled or did not come', $all->whereIn('status', $off)->count(), 'gray'],
+    ['Cancelled / no-show', $all->whereIn('status', $off)->count(), 'gray'],
     $view === 'day' ? ['Free times', collect($slots)->where('free', true)->count(), 'gray'] : ['Busiest day', $busiest ? \Illuminate\Support\Carbon::parse($busiest)->format('D d').' ('.$loads[$busiest].')' : '–', 'gray'],
 ]"/></div>
 @if ($view === 'day')
@@ -34,19 +34,19 @@
         </div></section>
     </div>
 @elseif ($view === 'week')
-    <div class="overflow-x-auto pb-2"><div class="grid min-w-[60rem] grid-cols-7 gap-2.5">
+    <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-7">
         @foreach ($days as $day)
             @php($list = $byDay->get($day->toDateString(), collect())->where('status', '!=', AppointmentStatus::Cancelled))
-            <section class="card flex min-h-96 flex-col p-2.5 {{ $day->isToday() ? 'border-brand-600!' : '' }}">
-                <a href="{{ route('appointments.index', ['view' => 'day', 'date' => $day->toDateString()]) }}" class="flex items-baseline justify-between px-1 hover:underline"><span class="eyebrow mb-0">{{ $day->format('D') }}</span><span class="font-display text-lg font-semibold {{ $day->isToday() ? 'text-brand-700' : 'text-slate-900' }}">{{ $day->day }}</span></a>
-                <div class="load my-2" title="{{ $list->count() }} booked"><span style="width: {{ $list->count() / $peak * 100 }}%"></span></div>
-                <div class="flex-1 space-y-1.5">
-                    @foreach ($list as $a)<a href="{{ route('appointments.show', $a) }}" class="block rounded-lg border-l-4 px-2 py-1.5 text-xs tone-{{ $a->status->tone() }} hover:brightness-95" style="border-color: {{ $a->treatment?->color ?? '#7d9294' }}"><span class="code font-semibold">{{ $a->starts_at->format('g:i A') }}</span><span class="block truncate font-semibold">{{ $a->patient->name }}</span><span class="block truncate">{{ $a->treatment?->name ?? $a->type->label() }}</span></a>@endforeach
-                </div>
-                @if ($day->gte(today()))<a class="mt-2 rounded-lg border border-dashed border-slate-300 py-1.5 text-center text-xs font-medium text-slate-500 hover:border-brand-500 hover:text-brand-700" href="{{ route('appointments.create', ['date' => $day->toDateString()]) }}" aria-label="Book on {{ $day->format('d M') }}">+ Add</a>@endif
+            <section class="card flex flex-col sm:min-h-45 gap-2 rounded-[10px] p-2.5 {{ $day->isToday() ? 'border-brand-600! shadow-[inset_0_3px_0_var(--color-brand-600)]!' : '' }}">
+                <a href="{{ route('appointments.index', ['view' => 'day', 'date' => $day->toDateString()]) }}" class="flex items-baseline justify-between hover:underline"><span class="eyebrow mb-0">{{ $day->format('D') }}</span><span class="font-display text-lg leading-tight font-bold text-slate-900">{{ $day->day }}</span></a>
+                @forelse ($list as $a)<a href="{{ route('appointments.show', $a) }}" class="block rounded-lg border-l-4 px-2 py-1.5 text-xs tone-{{ $a->status->tone() }} hover:brightness-95" style="border-color: {{ $a->treatment?->color ?? '#7d9294' }}"><span class="code font-semibold">{{ $a->starts_at->format('g:i A') }}</span><span class="block truncate font-semibold">{{ $a->patient->name }}</span><span class="block truncate">{{ $a->treatment?->name ?? $a->type->label() }}</span></a>
+                @empty<span class="text-slate-500" aria-hidden="true">—</span>@endforelse
+                <p class="hint mt-auto pt-2">{{ $list->pluck('patient_id')->unique()->count() }} {{ Str::plural('patient', $list->pluck('patient_id')->unique()->count()) }}</p>
+                <div class="load" title="{{ $list->count() }} booked"><span style="width: {{ $list->count() / $peak * 100 }}%"></span></div>
+                @if ($day->gte(today()))<a class="rounded-lg px-2.5 py-1 text-[13px] font-semibold text-slate-500 hover:bg-slate-100 hover:text-slate-900" href="{{ route('appointments.create', ['date' => $day->toDateString()]) }}" aria-label="Book on {{ $day->format('d M') }}">+ Add</a>@endif
             </section>
         @endforeach
-    </div></div>
+    </div>
 @else
     <div class="card overflow-x-auto"><div class="grid min-w-[56rem] grid-cols-7">
         @foreach (['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as $name)<div class="eyebrow mb-0 border-b border-slate-200 px-3 py-2">{{ $name }}</div>@endforeach

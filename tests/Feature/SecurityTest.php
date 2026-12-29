@@ -178,4 +178,13 @@ class SecurityTest extends ClinicTestCase
         $this->seed(DatabaseSeeder::class);
         $this->assertSame($count, Treatment::query()->count());
     }
+
+    public function test_background_lookups_do_not_use_up_a_confirmation_message(): void
+    {
+        $this->actingAs($this->reception)->post('/patients', $this->patientForm())->assertSessionHas('status');
+        $this->getJson('/patients/duplicates?name=Someone')->assertOk();
+        $this->get('/reception', ['X-Background' => '1'])->assertOk();
+        $this->assertNotNull(session('status'));
+        $this->get('/patients')->assertOk()->assertSee('registered as');
+    }
 }

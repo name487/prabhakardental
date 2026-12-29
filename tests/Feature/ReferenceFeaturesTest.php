@@ -41,7 +41,7 @@ class ReferenceFeaturesTest extends ClinicTestCase
         $this->book($new, ['date' => '2026-06-03']);
         $this->book($repeat->patient, ['date' => '2026-06-03', 'time' => '15:00']);
         $this->get('/appointments?view=week&date=2026-06-03&show=repeat')->assertOk()->assertSee($repeat->patient->name)->assertDontSee('First Timer');
-        $this->actingAs($this->doctor)->get('/doctor')->assertOk()->assertSee('Next 7 days')->assertSee('First Timer')->assertSee('1 visit ·');
+        $this->actingAs($this->doctor)->get('/doctor')->assertOk()->assertSee('Next 7 days')->assertSee('First Timer')->assertSee('Visits today')->assertSee('Follow-ups booked');
     }
 
     public function test_doctor_adds_a_missing_treatment_and_medicine_on_the_spot(): void
@@ -109,5 +109,17 @@ class ReferenceFeaturesTest extends ClinicTestCase
         $this->get("/patients/{$treated->id}")->assertOk()->assertDontSee('Delete permanently');
         $this->delete("/patients/{$treated->id}", ['confirm_code' => $treated->patient_code])->assertSessionHasErrors('confirm_code');
         $this->assertModelExists($treated);
+    }
+
+    public function test_new_visit_lists_patients_and_previews_the_chosen_file(): void
+    {
+        $patient = Patient::factory()->create(['name' => 'Preview Person']);
+        Patient::factory()->create(['name' => 'Someone Else']);
+        Patient::factory()->create(['name' => 'Preview Archived', 'archived_at' => now()]);
+        $this->actingAs($this->reception)->get('/visits/new')->assertOk()->assertSee('Preview Person')->assertSee('Someone Else')->assertDontSee('Preview Archived');
+        $this->get('/visits/new?q=preview')->assertOk()->assertSee('Preview Person')->assertDontSee('Someone Else');
+        $this->get("/patients/{$patient->id}/summary")->assertOk()->assertSee($patient->patient_code)->assertSee('Continue with');
+        $this->assertTrue(AuditLog::query()->where('action', 'viewed')->where('patient_id', $patient->id)->exists());
+        $this->actingAs($this->admin)->get("/patients/{$patient->id}/summary")->assertForbidden();
     }
 }

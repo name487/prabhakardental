@@ -207,10 +207,21 @@ document.addEventListener('submit', (event) => {
 window.addEventListener('pageshow', (event) => { if (event.persisted) window.location.reload(); });
 document.addEventListener('change', (event) => { if (event.target.matches('[data-submit]')) event.target.form.requestSubmit(); });
 
+/* The dot in the header. */
+function connection(online) {
+    const status = document.getElementById('live-status');
+    if (!status) return;
+    const dot = document.createElement('i');
+    dot.className = `size-2 rounded-full ${online ? 'bg-emerald-500' : 'bg-red-700'}`;
+    const text = document.createElement('span');
+    text.className = online ? 'sr-only sm:not-sr-only' : '';
+    text.textContent = online ? 'Connected to server' : 'Offline';
+    status.replaceChildren(dot, text);
+}
+
 /* Live regions: refetch every few seconds so reception and doctor see the same queue. */
 document.querySelectorAll('[data-live]').forEach((region) => {
     let last = region.innerHTML.trim();
-    const status = document.getElementById('live-status');
     const refresh = async () => {
         if (document.hidden || document.querySelector('dialog[open]') || (region.contains(document.activeElement) && document.activeElement.matches('input, select, textarea'))) return;
         try {
@@ -219,9 +230,9 @@ document.querySelectorAll('[data-live]').forEach((region) => {
             if (!response.ok) throw new Error();
             const html = (await response.text()).trim();
             if (html !== last && !document.querySelector('dialog[open]')) { region.innerHTML = html; last = html; }
-            if (status) { status.textContent = 'Live'; status.className = 'badge tone-green'; }
+            connection(true);
         } catch {
-            if (status) { status.textContent = 'Offline: showing earlier data'; status.className = 'badge tone-red'; }
+            connection(false);
         }
     };
     setInterval(refresh, 8000);
@@ -229,16 +240,44 @@ document.querySelectorAll('[data-live]').forEach((region) => {
 });
 
 /* Pages that do not refresh themselves still show whether this device is connected. */
-if (!document.querySelector('[data-live]')) {
-    const status = document.getElementById('live-status');
-    const show = () => {
-        if (!status) return;
-        status.textContent = navigator.onLine ? 'Connected' : 'Offline';
-        status.className = `badge ${navigator.onLine ? 'tone-green' : 'tone-red'}`;
-    };
-    ['online', 'offline'].forEach((name) => window.addEventListener(name, show));
-    show();
-}
+connection(navigator.onLine);
+['online', 'offline'].forEach((name) => window.addEventListener(name, () => connection(name === 'online')));
+
+/* Lists that narrow down while typing. Only the named region is replaced, so the cursor stays in the search box. */
+document.querySelectorAll('form[data-filter]').forEach((form) => {
+    const run = debounce(async () => {
+        const query = new URLSearchParams([...new FormData(form)].filter(([, value]) => value !== ''));
+        const url = `${window.location.pathname}${query.size ? `?${query}` : ''}`;
+        const term = form.elements.q.value;
+        try {
+            const response = await fetch(url, { headers: { 'X-Background': '1', Accept: 'text/html' }, redirect: 'manual' });
+            if (response.type === 'opaqueredirect') { window.location.assign('/login'); return; }
+            const fresh = new DOMParser().parseFromString(await response.text(), 'text/html').getElementById(form.dataset.filter);
+            if (!fresh || term !== form.elements.q.value) return;
+            document.getElementById(form.dataset.filter).replaceWith(document.adoptNode(fresh));
+            history.replaceState(null, '', url);
+        } catch { connection(false); }
+    }, 250);
+    form.elements.q.addEventListener('input', run);
+});
+
+/* Choosing a patient for a visit shows their file beside the list first. */
+document.addEventListener('click', async (event) => {
+    const pick = event.target.closest('a[data-preview]');
+    if (!pick || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault();
+    document.querySelectorAll('.pick-on').forEach((other) => other.classList.remove('pick-on'));
+    pick.classList.add('pick-on');
+    try {
+        const response = await fetch(pick.dataset.preview, { headers: { 'X-Background': '1' }, redirect: 'manual' });
+        if (!response.ok) throw new Error();
+        const html = await response.text();
+        if (!pick.classList.contains('pick-on')) return;
+        const panel = document.getElementById('visit-preview');
+        panel.innerHTML = html;
+        if (window.innerWidth < 1024) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch { window.location.assign(pick.href); }
+});
 
 /* Idle sign-out: warn one minute before the server ends the session. */
 const idle = document.getElementById('idle-dialog');
@@ -250,7 +289,8 @@ if (idle) {
         if (idle.open) return;
         touched = Date.now();
         // Typing in a long form is activity the server cannot see, so tell it now and then.
-        if (touched - pinged > 60000) { pinged = touched; api('/ping', { method: 'POST' }).catch(() => {}); }
+        // The short wait leaves it out when the same click submits a form, which is activity itself.
+        if (touched - pinged > 60000) { pinged = touched; setTimeout(() => api('/ping', { method: 'POST' }).catch(() => {}), 1500); }
     };
     ['pointerdown', 'keydown', 'scroll', 'pointermove'].forEach((name) => document.addEventListener(name, touch, { passive: true, capture: true }));
     idle.querySelector('[data-stay]').addEventListener('click', () => { idle.close(); touched = 0; pinged = 0; touch(); });

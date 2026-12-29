@@ -1,8 +1,9 @@
 <x-stats :stats="$stats"/>
+@php($queue = $visits->whereIn('status', [\App\Enums\VisitStatus::InConsultation, \App\Enums\VisitStatus::Waiting])->sortBy(fn ($v) => $v->status->value === 'in_consultation' ? 0 : $v->token_number))
+@if ($queue->isNotEmpty())
 <section class="card mt-5">
-    <div class="card-head"><h2>Patient queue</h2></div>
-    @php($queue = $visits->whereIn('status', [\App\Enums\VisitStatus::InConsultation, \App\Enums\VisitStatus::Waiting])->sortBy(fn ($v) => $v->status->value === 'in_consultation' ? 0 : $v->token_number))
-    @forelse ($queue as $visit)
+    <div class="card-head"><h2>Patient queue</h2><p class="hint">{{ $queue->where('status', \App\Enums\VisitStatus::Waiting)->count() }} waiting</p></div>
+    @foreach ($queue as $visit)
         <div class="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-slate-100 px-5 py-3.5 last:border-0">
             <span class="w-8 font-display text-xl font-semibold tabular-nums">{{ $visit->token_number }}</span>
             <div class="min-w-48 flex-1">
@@ -22,32 +23,38 @@
                 <form method="post" action="{{ route('visits.start', $visit) }}">@csrf<button class="btn btn-primary">Start consultation</button></form>
             @endif
         </div>
-    @empty
-        <x-empty>No patients are waiting.</x-empty>
-    @endforelse
+    @endforeach
 </section>
-<section class="card mt-5">
-    <div class="card-head"><h2>Today's appointments</h2><a class="link text-sm" href="{{ route('appointments.index') }}">Open calendar</a></div>
-    @if ($appointments->isEmpty())
-        <x-empty>No appointments today.</x-empty>
-    @else
-        <div class="overflow-x-auto"><table class="table">
-            <thead><tr><th>Time</th><th>Patient</th><th>Mobile</th><th>Type</th><th>Dental complaint</th><th>Scheduled treatment</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead>
-            <tbody>@foreach ($appointments as $a)
-                <tr>
-                    <td class="code font-semibold whitespace-nowrap">{{ $a->starts_at->format('h:i A') }}</td>
-                    <td><a class="link" href="{{ $a->visit?->consultation ? route('consultations.show', $a->visit->consultation) : route('patients.show', $a->patient) }}">{{ $a->patient->name }}</a><div class="hint code">{{ $a->patient->patient_code }}</div></td>
-                    <td class="tabular-nums">{{ $a->patient->mobile }}</td><td><x-badge :status="$a->type"/></td>
-                    <td>{{ $a->complaint ?: '–' }}</td><td>{{ $a->treatment?->name ?? '–' }}</td><td><x-badge :status="$a->status"/></td>
-                    <td><div class="flex justify-end gap-2"><a class="btn btn-secondary btn-sm" href="{{ route('appointments.show', $a) }}">Details</a>@if ($a->status->value === 'booked')<a class="btn btn-primary btn-sm" href="{{ route('visits.create', ['patient' => $a->patient_id]) }}">Start visit</a>@endif</div></td>
-                </tr>
-            @endforeach</tbody>
-        </table></div>
-    @endif
-</section>
+@endif
+<div class="mt-5 grid items-start gap-4 lg:grid-cols-2">
+    <section class="card">
+        <div class="card-head"><h2>Today's appointments</h2><a class="nav-item min-h-0 text-[13px]" href="{{ route('appointments.index') }}">Open calendar</a></div>
+        @forelse ($appointments as $a)
+            <div class="mx-5 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-slate-200 py-3 text-sm first-of-type:border-t-0">
+                <span class="code w-17 shrink-0 text-brand-700">{{ $a->starts_at->format('h:i A') }}</span>
+                <div class="min-w-40 flex-1"><a class="font-semibold text-slate-900 hover:underline" href="{{ $a->visit?->consultation ? route('consultations.show', $a->visit->consultation) : route('patients.show', $a->patient) }}">{{ $a->patient->name }}</a>
+                    <p class="hint"><span class="code">{{ $a->patient->patient_code }}</span> · {{ $a->patient->mobile }}</p>
+                    <p class="hint">{{ collect([$a->treatment?->name, $a->complaint])->filter()->implode(' · ') ?: 'Consultation' }}</p></div>
+                <x-badge :status="$a->type"/>
+                @if ($a->status->value !== 'booked')<x-badge :status="$a->status"/>@endif
+                <a class="btn btn-secondary btn-sm" href="{{ route('appointments.show', $a) }}">Details</a>
+                @if ($a->status->value === 'booked')<a class="btn btn-primary btn-sm" href="{{ route('visits.create', ['patient' => $a->patient_id]) }}">Start visit</a>@endif
+            </div>
+        @empty <x-empty>No appointments today. Walk-in patients start from <strong>Start a visit</strong>.</x-empty> @endforelse
+    </section>
+    <section class="card">
+        <div class="card-head"><h2>Next 7 days</h2><span class="badge tone-gray">{{ $upcoming->count() }} booked</span></div>
+        @forelse ($upcoming->take(8) as $a)
+            <a href="{{ route('appointments.show', $a) }}" class="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-3 text-sm last:border-0 hover:bg-slate-50">
+                <span class="min-w-0"><span class="block font-medium text-brand-700">{{ $a->patient->name }}</span><span class="hint block truncate">{{ $a->treatment?->name ?? $a->type->label() }}</span></span>
+                <span class="text-right whitespace-nowrap text-slate-600">{{ $a->starts_at->format('D, d M') }}<span class="block tabular-nums">{{ $a->starts_at->format('h:i A') }}</span></span>
+            </a>
+        @empty <x-empty>Nothing booked for the next 7 days.</x-empty> @endforelse
+    </section>
+</div>
 @php($seen = $visits->where('status', '!=', \App\Enums\VisitStatus::Cancelled))
 <section class="card mt-5">
-    <div class="card-head"><h2>Today's visits</h2>@include('dashboard.visit-counts')</div>
+    <div class="card-head"><div><h2>Today's visits</h2><p class="hint mt-1">{{ $seen->where('type', \App\Enums\VisitType::New)->count() }} new · {{ $seen->where('type', \App\Enums\VisitType::FollowUp)->count() }} follow-up</p></div><a class="nav-item min-h-0 text-[13px]" href="{{ route('patients.index') }}">All patients</a></div>
     @if ($seen->isEmpty())
         <x-empty>No visits recorded today.</x-empty>
     @else
@@ -64,18 +71,9 @@
         </table></div>
     @endif
 </section>
-<div class="mt-5 grid items-start gap-5 lg:grid-cols-2 xl:grid-cols-3">
+<div class="mt-5 grid items-start gap-4 lg:grid-cols-2">
     <section class="card">
-        <div class="card-head"><h2>Next 7 days</h2><p class="hint">{{ $upcoming->count() }} booked</p></div>
-        @forelse ($upcoming->take(8) as $a)
-            <a href="{{ route('appointments.show', $a) }}" class="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-3 text-sm last:border-0 hover:bg-slate-50">
-                <span class="min-w-0"><span class="block font-medium text-brand-700">{{ $a->patient->name }}</span><span class="hint block truncate">{{ $a->treatment?->name ?? $a->type->label() }}</span></span>
-                <span class="text-right whitespace-nowrap text-slate-600">{{ $a->starts_at->format('D, d M') }}<span class="block tabular-nums">{{ $a->starts_at->format('h:i A') }}</span></span>
-            </a>
-        @empty <x-empty>Nothing booked for the next 7 days.</x-empty> @endforelse
-    </section>
-    <section class="card">
-        <div class="card-head"><h2>Pending treatment sessions</h2><a class="link text-sm" href="{{ route('follow-ups.index', ['tab' => 'sessions']) }}">See all</a></div>
+        <div class="card-head"><h2>Pending sessions <span class="badge tone-gray ml-1 font-sans">{{ $pendingCount }}</span></h2><a class="link text-sm" href="{{ route('follow-ups.index', ['tab' => 'sessions']) }}">See all</a></div>
         @forelse ($pendingSessions as $t)
             <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-3 text-sm last:border-0">
                 <div><a class="link" href="{{ route('patients.show', $t->patient) }}">{{ $t->patient->name }}</a><p class="hint">{{ $t->name }}{{ $t->teethLabel() ? ' · tooth '.$t->teethLabel() : '' }}</p></div>
@@ -84,7 +82,7 @@
         @empty <x-empty>No open treatments.</x-empty> @endforelse
     </section>
     <section class="card">
-        <div class="card-head"><h2>Overdue follow-ups</h2><a class="link text-sm" href="{{ route('follow-ups.index', ['tab' => 'overdue']) }}">See all</a></div>
+        <div class="card-head"><h2>Overdue follow-ups <span class="badge {{ $overdueCount ? 'tone-red' : 'tone-gray' }} ml-1 font-sans">{{ $overdueCount }}</span></h2><a class="link text-sm" href="{{ route('follow-ups.index', ['tab' => 'overdue']) }}">See all</a></div>
         @forelse ($overdue as $f)
             <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-3 text-sm last:border-0">
                 <div><a class="link" href="{{ route('patients.show', $f->patient) }}">{{ $f->patient->name }}</a><p class="hint">{{ $f->reason }}</p></div>

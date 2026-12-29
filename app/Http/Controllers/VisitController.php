@@ -31,10 +31,19 @@ class VisitController extends Controller
 
         return view('visits.create', [
             'patient' => $patient,
+            'recent' => $patient ? collect() : Patient::query()->search($request->string('q'))->whereNull('archived_at')->latest('id')->limit(20)->get(),
             'visit' => $patient ? $this->visits->activeToday($patient) : null,
             'booking' => $patient ? $this->visits->bookedToday($patient) : null,
             'complaints' => LookupOption::query()->active()->where('group', 'complaint')->orderBy('sort_order')->pluck('value'),
         ]);
+    }
+
+    /** The file summary shown beside the patient list before the visit is started. */
+    public function summary(Patient $patient): View
+    {
+        AuditLog::record('viewed', 'Patient summary', $patient, $patient->id);
+
+        return view('visits.preview', ['patient' => $patient->load(['latestHistory.conditions', 'latestVitals'])]);
     }
 
     public function begin(Request $request, Patient $patient, PatientService $patients): RedirectResponse

@@ -9,7 +9,7 @@ Works in a current Chrome, Edge, Safari or Firefox on a computer or tablet. Sign
 A visit has six steps, shown across the top. Reception does the first two; the doctor does the rest. A doctor working alone can do all six.
 
 1. **Registration**. Press **Start a visit** (or **New visit**) and answer "Is this an existing patient?"
-   - **Yes**: search by name, mobile or patient ID, then choose the visit type and complaint and enter vital signs.
+   - **Yes**: choose a patient from the list, or search by name, mobile or patient ID. Their earlier records appear beside the list. Press **Continue with** the patient, then choose the visit type and complaint and enter vital signs.
    - **No**: enter name, mobile, age or date of birth, and gender. A parent or guardian is required for anyone under 18. Fill in medical history and allergies: **the prescription warning depends on them**. For conditions, allergies and sensitivity that are not listed, type each one and press Enter. Read out the privacy notice, tick the agreement, and press **Register and continue**.
    - If a yellow notice says the person may already be registered, open that profile. Only tick "This is a different person" when it is, such as a family member on the same phone.
 2. **Payment & billing**. Bill now, or press **Bill later, send to doctor**. Treatments added from the price list are matched to what the doctor records at this visit, so they are not charged twice. Under **Additional charges** you can bill anything else, with a quantity and a rate.
@@ -22,7 +22,7 @@ Open the patient's file. Under **Visit history**, press **Record payment** besid
 
 ### Appointments
 
-- **Calendar > New appointment**. Only free times can be chosen; two people cannot be given the same time.
+- **Calendar > Book appointment**. Only free times can be chosen; two people cannot be given the same time.
 - Use **Day**, **Week** and **Month**, and filter by follow-ups, new patients, repeat patients or treatment. Open an appointment to see its details, start the visit, change it, cancel it, or book again after a cancelled or missed one. The bar on each day shows how busy it is. Press **+** on a day to book on it.
 - **Change** moves an appointment, cancels it with a reason, or marks **Did not come**.
 
@@ -54,7 +54,7 @@ After completion the consultation is locked. Use **Add addendum** for a correcti
 
 **Patient history** shows earlier visits. **Full history** on the profile is the complete timeline.
 
-Under **Catalog** you keep the lists of diagnoses, medicines, conditions, quick options and prescription templates. **Switch off** hides an entry from new records without changing old ones.
+Under **Catalog** you keep the lists of diagnoses, medicines, conditions, quick options and prescription templates. Press **Active** to switch an entry off: this hides it from new records without changing old ones.
 
 ## Administrator
 
